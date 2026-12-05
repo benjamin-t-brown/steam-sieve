@@ -9,9 +9,15 @@ from typing import Any
 
 import joblib
 import numpy as np
+import pandas as pd
 import shap
 
 from steamsieve.db import utc_now_iso
+from steamsieve.model.probes import (
+    EMBEDDING_PROBE_FEATURES,
+    load_embedding_table,
+    predict_embedding_probes,
+)
 from steamsieve.model.train import DEFAULT_MODEL_PATH, load_feature_dataframe
 
 FEATURE_LABELS: dict[str, tuple[str, str]] = {
@@ -52,6 +58,9 @@ FEATURE_LABELS: dict[str, tuple[str, str]] = {
     "movie_count": ("Trailer count", "{:.0f}"),
     "has_controller_support": ("Controller support", "{:.0f}"),
     "has_cloud_saves": ("Steam Cloud saves", "{:.0f}"),
+    "emb_text_effort_probe": ("Store text semantic effort signal", "{:.0f}/100"),
+    "emb_capsule_effort_probe": ("Capsule art visual effort signal", "{:.0f}/100"),
+    "emb_screenshot_effort_probe": ("Screenshot visual effort signal", "{:.0f}/100"),
 }
 
 
@@ -87,11 +96,22 @@ def score_all_items(
     cold_model = artifact["cold_start_model"]
     full_features: list[str] = artifact["full_features"]
     cold_features: list[str] = artifact["cold_start_features"]
+    embedding_probes: dict[str, Any] = artifact.get("embedding_probes") or {}
     version: str = artifact["version"]
 
     df = load_feature_dataframe(conn)
     if df.empty:
         return 0
+
+    needed_cols = set(full_features) | set(cold_features)
+    if needed_cols.intersection(EMBEDDING_PROBE_FEATURES):
+        emb_by_kind = load_embedding_table(conn, list(df.index))
+        probe_df = predict_embedding_probes(embedding_probes, emb_by_kind, list(df.index))
+        df = pd.concat([df, probe_df], axis=1)
+
+    for col in needed_cols:
+        if col not in df.columns:
+            df[col] = np.nan
 
     X_full = df[full_features]
     X_cold = df[cold_features]

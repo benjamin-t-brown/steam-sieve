@@ -1,0 +1,157 @@
+appid,tier,score,notes
+# === High-Effort Classics & Acclaimed (Long / Sandbox) ===
+620,high,92,Portal 2
+413150,high,92,Stardew Valley
+427520,high,95,Factorio
+367520,high,92,Hollow Knight
+653530,high,90,Return of the Obra Dinn
+736260,high,88,Baba Is You
+# === High-Effort Free-to-Play & <=$5 Craft (breaks price=$0-$5 slop shortcut) ===
+230410,high,90,Warframe (F2P deep craft)
+238960,high,92,Path of Exile (F2P deep ARPG craft)
+440,high,90,Team Fortress 2 (F2P classic)
+570,high,92,Dota 2 (F2P deep craft)
+599390,high,88,Battle for Wesnoth (free open-source strategy craft)
+404410,high,86,Endless Sky (free open-source space RPG craft)
+223710,high,84,Cry of Fear (free bespoke horror)
+698780,high,86,Doki Doki Literature Club! (free short narrative craft)
+1289310,high,84,Helltaker (free short hand-drawn indie)
+2324650,high,82,The Murder of Sonic the Hedgehog (free short mystery)
+1794680,high,86,Vampire Survivors ($4.99 indie craft)
+1942280,high,85,Brotato ($4.99 indie craft)
+360740,high,88,Downwell ($2.99 bespoke indie action)
+221640,high,86,Super Hexagon ($2.99 bespoke arcade)
+70300,high,88,VVVVVV ($4.99 bespoke indie platformer)
+# === High-Effort Short Games (1.5-8 hrs - breaks long-playtime bias) ===
+400,high,90,Portal (short craft classic)
+304430,high,92,INSIDE (short craft masterpiece)
+383870,high,86,Firewatch (short narrative craft)
+1055540,high,88,A Short Hike (short solo-dev indie)
+239030,high,92,Papers Please (short solo-dev craft)
+638230,high,90,Journey (short artistic craft)
+683320,high,88,GRIS (short hand-drawn indie)
+322500,high,86,SUPERHOT (short bespoke FPS)
+48000,high,88,LIMBO (short indie platformer)
+501300,high,90,What Remains of Edith Finch (short narrative)
+1262350,high,90,SIGNALIS (two-person indie survival horror)
+837470,high,85,Untitled Goose Game (short indie comedy)
+206440,high,84,To the Moon (short RPG Maker story craft)
+221910,high,88,The Stanley Parable (short meta narrative)
+1332010,high,86,Stray (short atmospheric indie)
+2475490,high,88,Mouthwashing (short critically acclaimed indie horror)
+1491670,high,84,Venba (short narrative cooking indie)
+609490,high,84,Minit (short bespoke 60-second loop indie)
+# === High-Effort Niche / Indie / AA RPGs (Mortismal & Craft Studios) ===
+333640,high,90,Caves of Qud
+1424710,high,84,Geneforge 1 - Mutagen
+1799840,high,80,Queen's Domain (Mortismal)
+2581410,high,76,Stygian: Outer Gods (Mortismal - low-budget sincere indie)
+951770,high,75,Forsaken Realms: Vahrin's Call (Mortismal - rough sincere indie)
+1069160,high,86,SKALD: Against the Black Priory (Mortismal)
+1084160,high,86,Jagged Alliance 3 (Mortismal)
+1094520,high,82,Sands of Salzaar (Mortismal)
+1096530,high,84,Solasta: Crown of the Magister (Mortismal)
+1097350,high,84,Weird West (Mortismal)
+1159090,high,78,Zoria: Age of Shattering (Mortismal - small indie RPG)
+1184370,high,92,Pathfinder: Wrath of the Righteous (Mortismal)
+1205520,high,90,Pentiment (Mortismal)
+1229240,high,90,Chained Echoes (Mortismal - solo dev)
+1244090,high,86,Sea of Stars (Mortismal)
+12640,high,82,Drakensang (Mortismal)
+1297900,high,82,Gothic 1 Remake (Mortismal)
+2828710,high,80,Valor Mortis (Mortismal)
+3115160,high,84,Warhammer 40000: Boltgun 2 (Mortismal)
+2584270,high,82,Mortal Shell II (Mortismal)
+2825860,high,82,The Sinking City 2 (Mortismal)
+3483510,high,78,The Adventures of Elliot (Mortismal)
+1043810,high,90,Tactical Breach Wizards (Mortismal)
+1196090,high,80,Scars Above (Mortismal)
+1171690,high,80,Wayfinder (Mortismal)
+1230530,high,80,Atlas Fallen (Mortismal)
+1150440,high,86,Aliens: Dark Descent (Mortismal)
+# === Medium-Effort Simulators, Modest Indies & Uneven AA (fills 48-64 middle band) ===
+1149620,medium,58,Gas Station Simulator - sincere mid-tier job sim
+704850,medium,55,Thief Simulator - modest formulaic sim
+1190000,medium,60,Car Mechanic Simulator 2021 - solid formulaic sim
+641320,medium,58,Cooking Simulator - mid-tier physics sim
+2670630,medium,54,Supermarket Simulator - sincere modest job sim
+1480560,medium,56,Lawn Mowing Simulator - modest focused sim
+682990,medium,52,Drug Dealer Simulator - rough but sincere indie sim
+621060,medium,60,PC Building Simulator - solid niche sim
+2567870,medium,52,Chained Together - sincere modest UE5 co-op climber
+265930,medium,54,Goat Simulator - janky comedy sandbox
+397950,medium,60,Clustertruck - tight modest-scope arcade game
+477160,medium,62,Human Fall Flat - modest physics puzzle platformer
+406150,medium,58,Refunct - short modest-scope 3D platformer
+304410,medium,62,Hexcells Infinite - clean minimalist logic puzzle
+266010,medium,56,LYNE - clean minimalist puzzle
+1369340,medium,56,Cats Organized Neatly - modest cozy puzzle
+1046030,medium,62,ISLANDERS - clean minimalist city builder
+1966900,medium,60,20 Minutes Till Dawn - modest horde shooter
+2066020,medium,58,Soulstone Survivors - formulaic survivors-like
+1943950,medium,50,Escape the Backrooms - modest indie co-op horror
+597820,medium,58,BIOMUTANT - uneven mid-tier AA action RPG
+243930,medium,55,Bound By Flame - rough mid-tier AA RPG
+338390,medium,58,The Technomancer - mid-tier AA RPG
+900040,medium,60,ELEX II - rough mid-tier AA RPG
+# === Low-Effort Thin/Novelty/Rushed Releases (fills 20-36 band above pure slop) ===
+617670,low,24,Zup! S - tiny physics micro-puzzle built around Steam achievements
+1999360,low,32,Placid Plastic Duck Simulator - positive-reviewed minimal idle screensaver
+3419430,low,20,Bongo Cat - viral desktop clicker widget
+657200,low,28,Hand Simulator - barebones physics gag game
+359050,low,30,Shower With Your Dad Simulator 2015 - tiny novelty micro-game
+1053680,low,26,Granny Simulator - barebones meme physics game
+1187510,low,20,Rock Simulator - minimal novelty idle gag
+1136160,low,36,Internet Cafe Simulator - janky barebones budget sim
+1261040,low,34,Streamer Life Simulator - janky barebones budget sim
+723390,low,26,Hunt Down The Freeman - notoriously rough commercial Source release
+2097890,low,24,Skull Island: Rise of Kong - rushed budget licensed cash-in
+2192790,low,26,The Walking Dead: Destinies - rushed budget licensed cash-in
+1265780,low,34,The Lord of the Rings: Gollum - notoriously undercooked commercial release
+201510,low,25,FlatOut 3: Chaos & Destruction - notoriously broken budget sequel
+10220,low,28,Postal III - famously unfinished outsourced sequel
+390340,low,32,Umbrella Corps - barebones rushed spin-off shooter
+22310,low,30,Rogue Warrior - barebones short budget shooter
+# === Popular / Idle-Playtime Minimal-Effort Slop (breaks raw playtime shortcut) ===
+2923300,slop,8,Banana - viral minimal-effort drop clicker
+2784840,slop,8,Egg - Banana-style drop clicker clone
+2977660,slop,8,Cats - Banana-style drop clicker clone
+3015610,slop,6,Banana & Cucumber - drop clicker clone
+3077360,slop,8,Eggz - Collectible Eggs Clicker
+3056600,slop,8,Apple Clicker - idle clicker clone
+3066470,slop,8,Apple Clicker! - idle clicker clone
+3133580,slop,8,Cheese Co-op Clicker Simulator
+3229170,slop,8,Egg Squeeze - idle clicker clone
+# === Confirmed Asset Flips & Shovelware (Asset Flip Reviews) ===
+1015470,slop,10,I Need Spirit: Off Road Edition
+1131270,slop,10,Zombie Golf
+1147200,slop,5,SnL - stolen GitHub source flip
+1257540,slop,12,Resistance TD
+1285870,slop,10,Little Bunny
+1285930,slop,8,TYPICAL RUSSIAN QUARANTINE
+1310480,slop,10,Jumperbird
+1313330,slop,5,HEDE Game Engine - shovelware factory
+1334000,slop,10,Wordle clone flip
+1345150,slop,6,Mushroom Challenge - HEDE factory
+1355140,slop,8,Police Chase
+1370430,slop,8,Police Chase (duplicate flip)
+1390830,slop,6,Flower Challenge - HEDE factory
+1391990,slop,6,Berries Challenge - HEDE factory
+1413820,slop,10,Balloon Saga
+1419440,slop,10,Truck Truck
+1438940,slop,5,Game Localization
+1470750,slop,6,MAGIC POT&TER BATTLEGROUNDS - HEDE factory
+1537940,slop,10,Bow & Crystal Tower Defense
+1537960,slop,8,Click and Relax
+1553970,slop,6,Gold Challenge - HEDE factory
+1587610,slop,8,Little drift - unmodified free Unity template
+1604370,slop,12,Garden Magic
+1623320,slop,10,Little Big Guy
+1667800,slop,8,Dodge - barebones mobile template flip
+1671670,slop,8,Splash Road - basic endless runner template
+1673520,slop,10,Mini Kart Racing
+1720580,slop,8,Any Candy
+1741510,slop,10,Traffic Command: Reborn
+1741520,slop,10,Air Strike
+1744420,slop,8,Halloween Memory: Reborn
+1747940,slop,10,Neon Arena

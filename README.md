@@ -17,7 +17,7 @@ Designed for Steam first, with a pluggable `sources/` layer so YouTube (or other
 ## Quickstart
 
 ```powershell
-cd C:\progs\steamsieve
+cd C:\progs\steam-sieve
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
@@ -27,23 +27,27 @@ pip install -e ".[embeddings]"
 # 1. Initialize database
 steamsieve init
 
-# 2. Fetch a balanced sample (newest releases + popular/established games)
+# 2. Import curated seed anchors (high, medium, low, and slop tiers)
+steamsieve import-seeds seeds/v4_seeds.csv
+
+# 3. Fetch a balanced sample (newest releases + popular/established games)
 steamsieve ingest-recent --count 100 --include-established 40
 
-# 3. (Optional) Import a trusted Steam Curator's recommendations
+# 4. (Optional) Import a trusted Steam Curator's recommendations
 steamsieve ingest-curator 4771848 --name "Example Curator" --weight 1.0
 
-# 4. Extract embeddings & forensic features
+# 5. Extract embeddings & forensic features (incremental by default; pass --force to recompute)
 steamsieve extract
 
-# 5. Open the local pairwise labeling UI (http://127.0.0.1:8765)
+# 6. Open the local pairwise labeling UI (http://127.0.0.1:8765)
 steamsieve label-ui
 
-# 6. Train the model and score all games in the DB
+# 7. Evaluate publisher-grouped CV, train the model, and score all games in the DB
+steamsieve evaluate
 steamsieve train
 steamsieve score
 
-# 7. Inspect top/bottom scored games or a specific appid
+# 8. Inspect top/bottom scored games or a specific appid
 steamsieve inspect --sort lowest --limit 20
 steamsieve inspect --appid 620
 ```

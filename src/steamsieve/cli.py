@@ -23,7 +23,7 @@ from steamsieve.db import (
 from steamsieve.features.extractor import extract_all_features
 from steamsieve.labeling.web import create_app
 from steamsieve.model.score import score_all_items
-from steamsieve.model.train import DEFAULT_MODEL_PATH, train_effort_models
+from steamsieve.model.train import DEFAULT_MODEL_PATH, evaluate_cv_models, train_effort_models
 from steamsieve.sources.steam import SteamSource, ingest_appids, ingest_curator
 
 app = typer.Typer(help="SteamSieve: estimate genuine craft & effort on Steam listings.")
@@ -140,6 +140,7 @@ def extract(
         "auto", help="Embedding backend: 'auto' (neural if installed, else fast), 'neural', or 'fast'."
     ),
     no_images: bool = typer.Option(False, help="Skip downloading and embedding screenshots/capsules."),
+    force: bool = typer.Option(False, help="Recompute embeddings even if already cached for the active model."),
     db: Optional[Path] = typer.Option(None, help="Path to SQLite database."),
 ) -> None:
     """Extract text/image embeddings, cross-catalog similarity, and tabular features."""
@@ -149,6 +150,7 @@ def extract(
             conn,
             backend=backend,
             download_images=not no_images,
+            force_reembed=force,
             on_progress=lambda i, total, iid: (
                 console.print(f"Processed visuals [{i}/{total}] {iid}")
                 if (i == total or i % 10 == 0)
@@ -259,6 +261,10 @@ def label_ui(
     uvicorn.run(web_app, host=host, port=port, log_level="warning")
 
 
+def _fmt_metric(val: float | None, decimals: int = 3) -> str:
+    return "n/a" if val is None else f"{val:.{decimals}f}"
+
+
 @app.command()
 def train(
     min_labels: int = typer.Option(6, help="Minimum labeled items required."),
@@ -269,13 +275,28 @@ def train(
     with db_session(target) as conn:
         report = train_effort_models(conn, min_labeled_items=min_labels)
 
-    console.print(f"[green]Trained model {report['version']}[/green] on {report['n_labeled']} labeled items.")
+    cv_strat = report["full_cv"].get("cv_strategy", "none")
+    n_splits = report["full_cv"].get("n_splits", 0)
     console.print(
-        f"Full CV MAE: {report['full_cv']['cv_mae']} | Spearman: {report['full_cv']['cv_spearman']}"
+        f"[green]Trained model {report['version']}[/green] on {report['n_labeled']} labeled items "
+        f"across {report['n_groups']} publisher groups ({cv_strat}, {n_splits}-fold)."
     )
     console.print(
-        f"Cold-start CV MAE: {report['cold_cv']['cv_mae']} | Spearman: {report['cold_cv']['cv_spearman']}"
+        f"Full CV MAE: {_fmt_metric(report['full_cv']['cv_mae'], 2)} | "
+        f"RMSE: {_fmt_metric(report['full_cv']['cv_rmse'], 2)} | "
+        f"Spearman: {_fmt_metric(report['full_cv']['cv_spearman'], 3)}"
     )
+    console.print(
+        f"Cold-start CV MAE: {_fmt_metric(report['cold_cv']['cv_mae'], 2)} | "
+        f"RMSE: {_fmt_metric(report['cold_cv']['cv_rmse'], 2)} | "
+        f"Spearman: {_fmt_metric(report['cold_cv']['cv_spearman'], 3)}"
+    )
+    console.print(
+        f"Blended CV MAE: {_fmt_metric(report['blended_cv']['cv_mae'], 2)} | "
+        f"Spearman: {_fmt_metric(report['blended_cv']['cv_spearman'], 3)}"
+    )
+    probes = report.get("active_probes") or []
+    console.print(f"Active embedding probes: {', '.join(probes) if probes else 'none'}")
 
     table = Table(title="Top Feature Importances")
     table.add_column("Feature", style="cyan")
@@ -283,6 +304,121 @@ def train(
     for feat, imp in report["top_importances"]:
         table.add_row(feat, str(imp))
     console.print(table)
+
+
+@app.command()
+def evaluate(
+    top_errors: int = typer.Option(15, help="Number of worst out-of-fold misses to display."),
+    sort_by: str = typer.Option(
+        "full", help="Rank errors by: 'full', 'cold', or 'blended'."
+    ),
+    min_labels: int = typer.Option(6, help="Minimum labeled items required."),
+    db: Optional[Path] = typer.Option(None, help="Path to SQLite database."),
+) -> None:
+    """Run publisher-grouped CV and inspect per-tier calibration and worst misses."""
+    target = db or DB_PATH
+    if not target.exists():
+        console.print(f"[yellow]Database not found at {target}. Run `steamsieve init` first.[/yellow]")
+        raise typer.Exit(1)
+
+    with db_session(target) as conn:
+        report = evaluate_cv_models(conn, min_labeled_items=min_labels)
+
+    cv_strat = report["full_cv"].get("cv_strategy", "none")
+    n_splits = report["full_cv"].get("n_splits", 0)
+    console.print(
+        f"[bold]Cross-Validation Evaluation[/bold] — {report['n_labeled']} labeled items, "
+        f"{report['n_groups']} publisher groups ({cv_strat}, {n_splits}-fold)"
+    )
+
+    summary = Table(title="Overall OOF Performance")
+    summary.add_column("Model", style="cyan")
+    summary.add_column("MAE", justify="right", style="bold")
+    summary.add_column("RMSE", justify="right")
+    summary.add_column("Spearman", justify="right")
+    for label, key in (("Full", "full_cv"), ("Cold-start", "cold_cv"), ("Blended", "blended_cv")):
+        m = report[key]
+        summary.add_row(
+            label,
+            _fmt_metric(m["cv_mae"], 2),
+            _fmt_metric(m["cv_rmse"], 2),
+            _fmt_metric(m["cv_spearman"], 3),
+        )
+    console.print(summary)
+
+    probe_cv = report.get("probe_cv") or {}
+    if probe_cv:
+        ptable = Table(title="Standalone Embedding Probe OOF Performance")
+        ptable.add_column("Probe", style="cyan")
+        ptable.add_column("Scored", justify="right")
+        ptable.add_column("MAE", justify="right")
+        ptable.add_column("Spearman", justify="right")
+        for col, pm in probe_cv.items():
+            ptable.add_row(
+                col,
+                str(pm["n_scored"]),
+                _fmt_metric(pm["cv_mae"], 2),
+                _fmt_metric(pm["cv_spearman"], 3),
+            )
+        console.print(ptable)
+
+    per_tier = report.get("per_tier") or []
+    if per_tier:
+        ttable = Table(title="Per-Tier OOF Calibration & MAE")
+        ttable.add_column("Tier", style="cyan")
+        ttable.add_column("N", justify="right")
+        ttable.add_column("Mean Target", justify="right")
+        ttable.add_column("Full Pred", justify="right")
+        ttable.add_column("Full MAE", justify="right", style="bold")
+        ttable.add_column("Cold Pred", justify="right")
+        ttable.add_column("Cold MAE", justify="right")
+        for row in per_tier:
+            ttable.add_row(
+                row["tier"],
+                str(row["count"]),
+                f"{row['mean_target']:.1f}",
+                f"{row['full_mean_pred']:.1f}",
+                f"{row['full_mae']:.2f}",
+                f"{row['cold_mean_pred']:.1f}",
+                f"{row['cold_mae']:.2f}",
+            )
+        console.print(ttable)
+
+    err_key = {
+        "full": "full_error",
+        "cold": "cold_error",
+        "blended": "blended_error",
+    }.get(sort_by, "full_error")
+    records = sorted(
+        report.get("oof_records") or [],
+        key=lambda r: abs(r[err_key]),
+        reverse=True,
+    )[:top_errors]
+
+    if records:
+        etable = Table(title=f"Top {len(records)} Worst OOF Misses (sorted by {sort_by})")
+        etable.add_column("AppID", style="dim")
+        etable.add_column("Title")
+        etable.add_column("Publisher")
+        etable.add_column("Tier")
+        etable.add_column("Target", justify="right")
+        etable.add_column("Full", justify="right")
+        etable.add_column("Cold", justify="right")
+        etable.add_column("Err", justify="right", style="bold")
+        for r in records:
+            err = r[err_key]
+            sign = "+" if err >= 0 else ""
+            etable.add_row(
+                str(r["appid"] or ""),
+                r["title"][:34],
+                (r["publisher"] or "")[:20],
+                r["tier"],
+                f"{r['target']:.1f}",
+                f"{r['full_oof']:.1f}",
+                f"{r['cold_oof']:.1f}",
+                f"{sign}{err:.1f}",
+            )
+        console.print(etable)
 
 
 @app.command()

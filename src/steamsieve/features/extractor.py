@@ -111,6 +111,9 @@ POST_LAUNCH_FEATURES = [
     "median_review_len",
 ]
 
+# NOTE: Raw popularity volume metrics (`log_total_reviews`, `pub_other_log_max_reviews`)
+# are stored in `item_features.features_json` for inspection, but intentionally excluded
+# from `ALL_FEATURES` so the model does not equate popularity with craft/effort.
 ALL_FEATURES = COLD_START_FEATURES + POST_LAUNCH_FEATURES
 
 
@@ -238,6 +241,7 @@ def extract_all_features(
     backend: str = "auto",
     download_images: bool = True,
     max_screenshots_per_game: int = 5,
+    force_reembed: bool = False,
     on_progress: Any = None,
 ) -> int:
     """Compute embeddings, similarity metrics, and full feature vectors for all Steam games."""
@@ -270,22 +274,49 @@ def extract_all_features(
     emb_backend = EmbeddingBackend(backend=backend)
     now_ts = int(time.time())
 
-    # 1. Batch text embeddings
-    texts = []
-    for r in rows:
-        tags = " ".join(_safe_json_list(r["tags_json"]))
-        genres = " ".join(_safe_json_list(r["genres_json"]))
-        combined = " ".join(
-            part for part in [r["title"], r["short_description"], r["about_the_game"], genres, tags] if part
-        )
-        texts.append(combined[:2500])
+    # Cache lookup so repeated `extract` runs skip already-embedded items for the same model
+    existing_embs: dict[tuple[str, str], str] = {}
+    existing_vis: dict[str, dict[str, float | None]] = {}
+    if not force_reembed:
+        for er in conn.execute("SELECT item_id, kind, model_name FROM embeddings").fetchall():
+            existing_embs[(er["item_id"], er["kind"])] = er["model_name"]
+        for fr in conn.execute("SELECT item_id, features_json FROM item_features").fetchall():
+            try:
+                fdict = json.loads(fr["features_json"])
+            except Exception:
+                continue
+            existing_vis[fr["item_id"]] = {
+                "capsule_screenshot_cosine": fdict.get("capsule_screenshot_cosine"),
+                "screenshot_diversity": fdict.get("screenshot_diversity"),
+                "screenshot_visual_entropy": fdict.get("screenshot_visual_entropy"),
+            }
 
-    text_vecs = emb_backend.embed_texts(texts)
-    for r, vec in zip(rows, text_vecs):
-        save_embedding(conn, r["item_id"], "text_desc", emb_backend.active_text_model_name, vec)
+    # 1. Incremental batch text embeddings
+    text_rows_to_embed = [
+        r
+        for r in rows
+        if force_reembed
+        or existing_embs.get((r["item_id"], "text_desc")) != emb_backend.active_text_model_name
+    ]
+    if text_rows_to_embed:
+        texts = []
+        for r in text_rows_to_embed:
+            tags = " ".join(_safe_json_list(r["tags_json"]))
+            genres = " ".join(_safe_json_list(r["genres_json"]))
+            combined = " ".join(
+                part
+                for part in [r["title"], r["short_description"], r["about_the_game"], genres, tags]
+                if part
+            )
+            texts.append(combined[:2500])
 
-    # 2. Image embeddings & intra-game visual coherence
+        text_vecs = emb_backend.embed_texts(texts)
+        for r, vec in zip(text_rows_to_embed, text_vecs):
+            save_embedding(conn, r["item_id"], "text_desc", emb_backend.active_text_model_name, vec)
+
+    # 2. Incremental image embeddings & intra-game visual coherence
     visual_metrics: dict[str, dict[str, float | None]] = {}
+    active_img_model = emb_backend.active_image_model_name
     http_client = (
         httpx.Client(
             timeout=HTTP_TIMEOUT_SEC, follow_redirects=True, headers={"User-Agent": USER_AGENT}
@@ -305,42 +336,58 @@ def extract_all_features(
 
             if download_images and http_client is not None:
                 cap_url = r["header_image"] or r["capsule_image"]
-                cap_img = (
-                    download_image_cached(cap_url, appid_str, client=http_client)
-                    if cap_url
-                    else None
-                )
                 ss_entries = _safe_json_list(r["screenshots_json"])[:max_screenshots_per_game]
-                ss_imgs = []
-                for entry in ss_entries:
-                    url = entry.get("thumbnail") or entry.get("full") if isinstance(entry, dict) else None
-                    if url:
-                        im = download_image_cached(url, appid_str, client=http_client)
-                        if im is not None:
-                            ss_imgs.append(im)
+                has_cap = bool(cap_url)
+                has_ss = any(
+                    isinstance(e, dict) and (e.get("thumbnail") or e.get("full"))
+                    for e in ss_entries
+                )
+                cap_cached = (not has_cap) or (
+                    existing_embs.get((item_id, "img_capsule")) == active_img_model
+                )
+                ss_cached = (not has_ss) or (
+                    existing_embs.get((item_id, "img_screenshot_mean")) == active_img_model
+                )
 
-                cap_vec = emb_backend.embed_images([cap_img])[0] if cap_img is not None else None
-                ss_vecs = emb_backend.embed_images(ss_imgs) if ss_imgs else []
+                if not force_reembed and cap_cached and ss_cached and item_id in existing_vis:
+                    vis = dict(existing_vis[item_id])
+                else:
+                    cap_img = (
+                        download_image_cached(cap_url, appid_str, client=http_client)
+                        if cap_url
+                        else None
+                    )
+                    ss_imgs = []
+                    for entry in ss_entries:
+                        url = (
+                            entry.get("thumbnail") or entry.get("full")
+                            if isinstance(entry, dict)
+                            else None
+                        )
+                        if url:
+                            im = download_image_cached(url, appid_str, client=http_client)
+                            if im is not None:
+                                ss_imgs.append(im)
 
-                if cap_vec is not None:
-                    save_embedding(
-                        conn, item_id, "img_capsule", emb_backend.active_image_model_name, cap_vec
-                    )
-                if ss_vecs:
-                    mean_ss = np.mean(np.stack(ss_vecs, axis=0), axis=0)
-                    save_embedding(
-                        conn,
-                        item_id,
-                        "img_screenshot_mean",
-                        emb_backend.active_image_model_name,
-                        mean_ss,
-                    )
-                    vis["screenshot_visual_entropy"] = float(
-                        np.mean([compute_image_entropy(im) for im in ss_imgs])
-                    )
+                    cap_vec = emb_backend.embed_images([cap_img])[0] if cap_img is not None else None
+                    ss_vecs = emb_backend.embed_images(ss_imgs) if ss_imgs else []
 
-                coherence = compute_visual_coherence(cap_vec, ss_vecs)
-                vis.update(coherence)
+                    if cap_vec is not None:
+                        save_embedding(conn, item_id, "img_capsule", active_img_model, cap_vec)
+                    if ss_vecs:
+                        mean_ss = np.mean(np.stack(ss_vecs, axis=0), axis=0)
+                        save_embedding(
+                            conn, item_id, "img_screenshot_mean", active_img_model, mean_ss
+                        )
+                        vis["screenshot_visual_entropy"] = float(
+                            np.mean([compute_image_entropy(im) for im in ss_imgs])
+                        )
+
+                    coherence = compute_visual_coherence(cap_vec, ss_vecs)
+                    vis.update(coherence)
+            elif not force_reembed and item_id in existing_vis:
+                # Preserve previously extracted visual metrics when refreshing tabular features with --no-images
+                vis = dict(existing_vis[item_id])
 
             visual_metrics[item_id] = vis
             if on_progress:
