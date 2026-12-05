@@ -1,0 +1,14 @@
+appid,tier,score,notes
+# High-effort mainstream / acclaimed
+620,high,92,Portal 2 - deep craft and polish
+413150,high,92,Stardew Valley - solo dev multi-year craft
+427520,high,95,Factorio - extreme engineering depth
+367520,high,92,Hollow Knight - hand-drawn indie craft
+653530,high,90,Return of the Obra Dinn - bespoke 1-bit mystery design
+736260,high,88,Baba Is You - original puzzle mechanics
+# High-effort niche / smaller audience (prevents popularity bias)
+333640,high,90,Caves of Qud - decade-long systemic roguelike craft
+1424710,high,84,Geneforge 1 Mutagen - small-studio deep CRPG
+# Popular low-effort / minimal-craft (prevents "high reviews = high effort" shortcut)
+2923300,slop,8,Banana - viral minimal-effort clicker
+# Add more obscure slop / asset flips from your ingested recent releases below:

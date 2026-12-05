@@ -1,0 +1,71 @@
+appid,tier,score,notes
+# === High-Effort Classics & Acclaimed ===
+620,high,92,Portal 2
+413150,high,92,Stardew Valley
+427520,high,95,Factorio
+367520,high,92,Hollow Knight
+653530,high,90,Return of the Obra Dinn
+736260,high,88,Baba Is You
+# === High-Effort Niche / Indie / AA RPGs (Mortismal & Craft Studios) ===
+333640,high,90,Caves of Qud
+1424710,high,84,Geneforge 1 - Mutagen
+1799840,high,80,Queen's Domain (Mortismal)
+2581410,high,76,Stygian: Outer Gods (Mortismal - low-budget sincere indie)
+951770,high,75,Forsaken Realms: Vahrin's Call (Mortismal - rough sincere indie)
+1069160,high,86,SKALD: Against the Black Priory (Mortismal)
+1084160,high,86,Jagged Alliance 3 (Mortismal)
+1094520,high,82,Sands of Salzaar (Mortismal)
+1096530,high,84,Solasta: Crown of the Magister (Mortismal)
+1097350,high,84,Weird West (Mortismal)
+1159090,high,78,Zoria: Age of Shattering (Mortismal - small indie RPG)
+1184370,high,92,Pathfinder: Wrath of the Righteous (Mortismal)
+1205520,high,90,Pentiment (Mortismal)
+1229240,high,90,Chained Echoes (Mortismal - solo dev)
+1244090,high,86,Sea of Stars (Mortismal)
+12640,high,82,Drakensang (Mortismal)
+1297900,high,82,Gothic 1 Remake (Mortismal)
+2828710,high,80,Valor Mortis (Mortismal)
+3115160,high,84,Warhammer 40000: Boltgun 2 (Mortismal)
+2584270,high,82,Mortal Shell II (Mortismal)
+2825860,high,82,The Sinking City 2 (Mortismal)
+3483510,high,78,The Adventures of Elliot (Mortismal)
+1043810,high,90,Tactical Breach Wizards (Mortismal)
+1196090,high,80,Scars Above (Mortismal)
+1171690,high,80,Wayfinder (Mortismal)
+1230530,high,80,Atlas Fallen (Mortismal)
+1150440,high,86,Aliens: Dark Descent (Mortismal)
+# === Popular / Viral Minimal-Effort ===
+2923300,slop,8,Banana - viral minimal-effort clicker
+# === Confirmed Asset Flips & Shovelware (Asset Flip Reviews) ===
+1015470,slop,10,I Need Spirit: Off Road Edition
+1131270,slop,10,Zombie Golf
+1147200,slop,5,SnL - stolen GitHub source flip
+1257540,slop,12,Resistance TD
+1285870,slop,10,Little Bunny
+1285930,slop,8,TYPICAL RUSSIAN QUARANTINE
+1310480,slop,10,Jumperbird
+1313330,slop,5,HEDE Game Engine - shovelware factory
+1334000,slop,10,Wordle clone flip
+1345150,slop,6,Mushroom Challenge - HEDE factory
+1355140,slop,8,Police Chase
+1370430,slop,8,Police Chase (duplicate flip)
+1390830,slop,6,Flower Challenge - HEDE factory
+1391990,slop,6,Berries Challenge - HEDE factory
+1413820,slop,10,Balloon Saga
+1419440,slop,10,Truck Truck
+1438940,slop,5,Game Localization
+1470750,slop,6,MAGIC POT&TER BATTLEGROUNDS - HEDE factory
+1537940,slop,10,Bow & Crystal Tower Defense
+1537960,slop,8,Click and Relax
+1553970,slop,6,Gold Challenge - HEDE factory
+1587610,slop,8,Little drift - unmodified free Unity template
+1604370,slop,12,Garden Magic
+1623320,slop,10,Little Big Guy
+1667800,slop,8,Dodge - barebones mobile template flip
+1671670,slop,8,Splash Road - basic endless runner template
+1673520,slop,10,Mini Kart Racing
+1720580,slop,8,Any Candy
+1741510,slop,10,Traffic Command: Reborn
+1741520,slop,10,Air Strike
+1744420,slop,8,Halloween Memory: Reborn
+1747940,slop,10,Neon Arena
