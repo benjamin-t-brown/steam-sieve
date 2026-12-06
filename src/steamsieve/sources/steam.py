@@ -6,6 +6,7 @@ import json
 import re
 import sqlite3
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -20,8 +21,10 @@ from steamsieve.config import (
     USER_AGENT,
 )
 from steamsieve.db import (
+    normalize_publisher_key,
     upsert_curator,
     upsert_curator_recommendation,
+    upsert_publisher_profile,
     upsert_review_summary,
     upsert_steam_game,
 )
@@ -376,6 +379,90 @@ class SteamSource(ContentSource):
     def discover_recent(self, limit: int = 50) -> list[str]:
         return [str(aid) for aid in self.discover_apps(limit=limit, sort_by="Released_DESC")]
 
+    def discover_apps_by_date(
+        self,
+        target_date: str,
+        limit: int | None = None,
+        max_offset: int = 20000,
+    ) -> list[int]:
+        """Binary-search Steam's Released_DESC feed to find games released on `YYYY-MM-DD`."""
+        dt = datetime.strptime(target_date.strip(), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        target_ts = int(dt.timestamp())
+
+        def _fetch_page(start: int) -> list[tuple[int, int | None]]:
+            payload = self._get_json(
+                "https://store.steampowered.com/search/results/",
+                params={
+                    "query": "",
+                    "start": start,
+                    "count": 50,
+                    "category1": "998",
+                    "sort_by": "Released_DESC",
+                    "infinite": "1",
+                },
+            )
+            if not payload or not payload.get("results_html"):
+                return []
+            soup = BeautifulSoup(payload["results_html"], "html.parser")
+            out: list[tuple[int, int | None]] = []
+            for row in soup.select("a.search_result_row"):
+                raw_id = str(row.get("data-ds-appid") or "").split(",")[0].strip()
+                dt_el = row.select_one(".search_released")
+                dt_str = dt_el.get_text(strip=True) if dt_el else ""
+                if raw_id.isdigit():
+                    out.append((int(raw_id), parse_steam_release_ts(dt_str)))
+            return out
+
+        # Exponential search to find upper bound <= target_ts
+        lo = 0
+        hi = 500
+        while hi < max_offset:
+            rows = _fetch_page(hi)
+            time.sleep(min(self.store_delay, 0.5))
+            if not rows:
+                break
+            ts_vals = [ts for _, ts in rows if ts is not None]
+            if ts_vals and min(ts_vals) <= target_ts:
+                break
+            lo = hi
+            hi = min(max_offset, hi * 2)
+
+        # Binary search for first page containing ts <= target_ts
+        while lo + 50 < hi:
+            mid = ((lo + hi) // 100) * 50
+            rows = _fetch_page(mid)
+            time.sleep(min(self.store_delay, 0.5))
+            ts_vals = [ts for _, ts in rows if ts is not None]
+            if not rows or not ts_vals:
+                hi = mid
+                continue
+            if max(ts_vals) > target_ts:
+                lo = mid
+            else:
+                hi = mid
+
+        # Walk linearly across the matching date window
+        matched: list[int] = []
+        seen: set[int] = set()
+        start = max(0, lo - 100)
+        while start <= hi + 600:
+            rows = _fetch_page(start)
+            if not rows:
+                break
+            for aid, ts in rows:
+                if ts == target_ts and aid not in seen:
+                    seen.add(aid)
+                    matched.append(aid)
+                    if limit is not None and len(matched) >= limit:
+                        return matched
+            ts_vals = [ts for _, ts in rows if ts is not None]
+            if ts_vals and max(ts_vals) < target_ts:
+                break
+            start += 50
+            time.sleep(min(self.store_delay, 0.5))
+
+        return matched
+
     def fetch_item(self, external_id: str, include_html: bool = True) -> dict[str, Any] | None:
         appid = int(external_id)
         payload = self._get_json(
@@ -458,6 +545,173 @@ class SteamSource(ContentSource):
             time.sleep(self.store_delay)
         return recs
 
+    def fetch_publisher_profile(
+        self, publisher_name: str, max_sample: int = 50
+    ) -> dict[str, Any] | None:
+        """Fetch live Steam catalog cadence and title-template stats for a publisher."""
+        clean_pub = (publisher_name or "").strip()
+        if not clean_pub:
+            return None
+        payload = self._get_json(
+            "https://store.steampowered.com/search/results/",
+            params={
+                "publisher": clean_pub,
+                "category1": "998",
+                "sort_by": "Released_DESC",
+                "start": 0,
+                "count": min(int(max_sample), 50),
+                "infinite": "1",
+            },
+        )
+        if not payload:
+            return None
+        total_count = int(payload.get("total_count") or 0)
+        soup = BeautifulSoup(payload.get("results_html") or "", "html.parser")
+        items: list[tuple[str, int | None]] = []
+        for row in soup.select("a.search_result_row"):
+            t_el = row.select_one(".title")
+            d_el = row.select_one(".search_released")
+            title = t_el.get_text(strip=True) if t_el else ""
+            dt_str = d_el.get_text(strip=True) if d_el else ""
+            if title:
+                items.append((title, parse_steam_release_ts(dt_str)))
+        return compute_publisher_catalog_stats(clean_pub, total_count, items)
+
+
+def compute_publisher_catalog_stats(
+    publisher_name: str,
+    total_count: int,
+    items: list[tuple[str, int | None]],
+) -> dict[str, Any]:
+    """Compute time-invariant publisher release velocity, burstiness, and title-template repetition."""
+    titles = [t for t, _ in items if t]
+    ts_list = sorted(int(ts) for _, ts in items if ts is not None)
+    sampled = len(titles)
+    total = max(int(total_count), sampled)
+
+    # Max games released within any 90-day / 365-day sliding window (time-invariant)
+    burst_90 = 0
+    burst_365 = 0
+    if ts_list:
+        j90 = 0
+        j365 = 0
+        for i, t in enumerate(ts_list):
+            while ts_list[j90] < t - 90 * 86400:
+                j90 += 1
+            while ts_list[j365] < t - 365 * 86400:
+                j365 += 1
+            burst_90 = max(burst_90, i - j90 + 1)
+            burst_365 = max(burst_365, i - j365 + 1)
+
+    games_per_year: float | None = None
+    median_gap_days: float | None = None
+    if len(ts_list) >= 2:
+        span_years = max((ts_list[-1] - ts_list[0]) / (365.25 * 86400.0), 0.10)
+        games_per_year = float(len(ts_list) / span_years)
+        gaps = [max(0.0, (ts_list[k + 1] - ts_list[k]) / 86400.0) for k in range(len(ts_list) - 1)]
+        median_gap_days = float(np.median(gaps))
+    elif total == 1:
+        games_per_year = 1.0
+
+    # Title-template repetition: share of recent titles matching a repeated prefix/suffix
+    # requiring >= 3 matching titles so normal 2-game sequels (e.g. Hades / Hades II) stay 0.0.
+    template_ratio = 0.0
+    if len(titles) >= 3:
+        prefix_counts: Counter[str] = Counter()
+        suffix_counts: Counter[str] = Counter()
+        for t in titles:
+            alnum = re.sub(r"[^a-z0-9]+", "", t.lower())
+            if len(alnum) >= 5:
+                prefix_counts[alnum[:5]] += 1
+            words = re.findall(r"[a-z0-9]+", t.lower())
+            if len(words) >= 2:
+                prefix_counts[f"w:{words[0]} {words[1]}"] += 1
+                suffix_counts[f"s:{words[-1]}"] += 1
+        max_cluster = max(
+            [c for c in (*prefix_counts.values(), *suffix_counts.values()) if c >= 3],
+            default=0,
+        )
+        template_ratio = float(max_cluster / len(titles))
+
+    return {
+        "publisher_key": normalize_publisher_key(publisher_name),
+        "publisher_name": publisher_name.strip(),
+        "steam_total_games": total,
+        "sampled_count": sampled,
+        "recent_90d_burst": burst_90,
+        "recent_365d_count": burst_365,
+        "games_per_year": games_per_year,
+        "median_gap_days": median_gap_days,
+        "title_template_ratio": template_ratio,
+        "sample_titles": titles[:10],
+    }
+
+
+def ingest_publisher_profiles(
+    conn: sqlite3.Connection,
+    publisher_names: list[str] | None = None,
+    source: SteamSource | None = None,
+    skip_existing: bool = True,
+    on_progress: Any = None,
+) -> dict[str, int]:
+    """Fetch and cache live Steam publisher catalog stats for all unique publishers."""
+    owns = source is None
+    src = source or SteamSource()
+    stats = {"fetched": 0, "skipped": 0, "failed": 0}
+
+    if publisher_names is None:
+        rows = conn.execute(
+            "SELECT DISTINCT publisher_name FROM items WHERE platform = 'steam' AND publisher_name IS NOT NULL AND TRIM(publisher_name) != ''"
+        ).fetchall()
+        raw_pubs = [str(r[0]).strip() for r in rows]
+    else:
+        raw_pubs = [p.strip() for p in publisher_names if p and p.strip()]
+
+    # Deduplicate by normalized key preserving display name
+    pub_map: dict[str, str] = {}
+    for p in raw_pubs:
+        key = normalize_publisher_key(p)
+        if key and key not in pub_map:
+            pub_map[key] = p
+
+    existing_keys: set[str] = set()
+    if skip_existing:
+        existing_keys = {
+            r[0] for r in conn.execute("SELECT publisher_key FROM publisher_profiles").fetchall()
+        }
+
+    ordered = list(pub_map.items())
+    try:
+        for idx, (pub_key, pub_name) in enumerate(ordered, start=1):
+            if skip_existing and pub_key in existing_keys:
+                stats["skipped"] += 1
+                continue
+            try:
+                prof = src.fetch_publisher_profile(pub_name)
+                if prof:
+                    upsert_publisher_profile(conn, prof)
+                    conn.commit()
+                    stats["fetched"] += 1
+                    if on_progress:
+                        on_progress(
+                            idx,
+                            len(ordered),
+                            pub_name,
+                            f"total={prof['steam_total_games']} burst90={prof['recent_90d_burst']} tmpl={prof['title_template_ratio']:.0%}",
+                        )
+                else:
+                    stats["failed"] += 1
+            except Exception as exc:
+                stats["failed"] += 1
+                if on_progress:
+                    on_progress(idx, len(ordered), pub_name, f"error: {exc}")
+            time.sleep(min(src.store_delay, 0.45))
+    finally:
+        if owns:
+            src.close()
+
+    return stats
+
 
 def ingest_appids(
     conn: sqlite3.Connection,
@@ -465,9 +719,10 @@ def ingest_appids(
     source: SteamSource | None = None,
     skip_existing: bool = True,
     fetch_reviews: bool = True,
+    fetch_publisher_profiles: bool = True,
     on_progress: Any = None,
 ) -> dict[str, int]:
-    """Ingest a batch of Steam appids (store details + HTML + review forensics)."""
+    """Ingest a batch of Steam appids (store details + HTML + review forensics + publisher stats)."""
     owns = source is None
     src = source or SteamSource()
     stats = {"ingested": 0, "skipped": 0, "failed": 0}
@@ -477,6 +732,9 @@ def ingest_appids(
         existing_ids = {
             int(r[0]) for r in conn.execute("SELECT appid FROM steam_games").fetchall()
         }
+    cached_pub_keys = {
+        r[0] for r in conn.execute("SELECT publisher_key FROM publisher_profiles").fetchall()
+    }
 
     try:
         for idx, appid in enumerate(appids, start=1):
@@ -501,6 +759,20 @@ def ingest_appids(
                     rev = src.fetch_reviews(appid)
                     if rev:
                         upsert_review_summary(conn, item_id, rev)
+
+                if fetch_publisher_profiles:
+                    pubs = game.get("publishers") or []
+                    pub_name = str(pubs[0]).strip() if pubs else ""
+                    pub_key = normalize_publisher_key(pub_name)
+                    if pub_key and pub_key not in cached_pub_keys:
+                        time.sleep(min(src.store_delay, 0.45))
+                        try:
+                            prof = src.fetch_publisher_profile(pub_name)
+                            if prof:
+                                upsert_publisher_profile(conn, prof)
+                                cached_pub_keys.add(pub_key)
+                        except Exception:
+                            pass
 
                 conn.commit()
                 stats["ingested"] += 1

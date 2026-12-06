@@ -265,17 +265,31 @@ def pick_next_triage_item(
     conn: Any,
     mode: str = "active",
     exclude_ids: set[str] | None = None,
+    release_date: str | None = None,
 ) -> tuple[dict[str, Any] | None, str | None, int]:
     """Select the next highest-value game for 3-button triage using active learning."""
     excluded = exclude_ids or set()
 
-    where_clause = "WHERE i.platform = 'steam'"
+    where_clauses = ["i.platform = 'steam'"]
+    params: list[Any] = []
     if mode == "revisit":
-        where_clause += " AND e.needs_revisit = 1"
+        where_clauses.append("e.needs_revisit = 1")
     elif mode != "all_disagreement":
-        where_clause += " AND e.item_id IS NULL"
+        where_clauses.append("e.item_id IS NULL")
 
-    rows = conn.execute(f"{GAME_QUERY} {where_clause}").fetchall()
+    if release_date and release_date.strip():
+        from datetime import datetime, timezone
+
+        try:
+            dt = datetime.strptime(release_date.strip(), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            day_start = int(dt.timestamp())
+            where_clauses.append("i.release_ts >= ? AND i.release_ts < ?")
+            params.extend([day_start, day_start + 86400])
+        except ValueError:
+            where_clauses.append("i.release_date LIKE ?")
+            params.append(f"%{release_date.strip()}%")
+
+    rows = conn.execute(f"{GAME_QUERY} WHERE {' AND '.join(where_clauses)}", params).fetchall()
 
     def _p_vals(r: Any) -> tuple[float | None, float | None, float | None]:
         p = r["p_earnest"]
@@ -305,9 +319,67 @@ def pick_next_triage_item(
             if r["verdict"] == "REVIEW" or (0.35 <= p < 0.70):
                 return True
             return disagreement >= 0.20
+        if mode == "backtest":
+            return p is not None and r["verdict"] in ("PASS", "REVIEW", "FILTER")
         return True
 
     scoped_rows = [r for r in rows if _in_queue_scope(r)]
+
+    if mode == "backtest":
+        # Build a balanced ~24-game audit queue (up to 8 highest-signal games from each bucket)
+        # interleaved PASS -> FILTER -> REVIEW so every 3 games tests all 3 failure modes.
+        import math
+
+        pass_rows: list[tuple[float, Any, str]] = []
+        filter_rows: list[tuple[float, Any, str]] = []
+        review_rows: list[tuple[float, Any, str]] = []
+
+        for r in scoped_rows:
+            p, pf, pc = _p_vals(r)
+            assert p is not None
+            disagreement = abs(pf - pc) if (pf is not None and pc is not None) else 0.0
+            revs = float(r["total_reviews"] or 0)
+            pos = float(r["positive_ratio"] or 0.0)
+            ai = 1.0 if r["ai_disclosed"] else 0.0
+            v = r["verdict"]
+
+            if v == "PASS":
+                # Risk of false PASS: AI-disclosed, near 70% boundary, low reviews, or cold disagreement
+                low_rev_bonus = 0.35 if revs < 5 else 0.0
+                score = (1.0 - p) * 1.4 + 0.55 * ai + low_rev_bonus + 0.8 * disagreement
+                tag = f"Backtest PASS check ({p * 100:.0f}%{' · AI' if ai else ''}, {int(revs)} rev)"
+                pass_rows.append((score, r, tag))
+            elif v == "FILTER":
+                # Risk of false HIDE: has positive reviews or sits near 35% boundary
+                rev_signal = math.log1p(revs) * (0.45 + 0.55 * pos)
+                score = rev_signal + p * 2.0 + 0.8 * disagreement
+                tag = f"Backtest FILTER check ({p * 100:.0f}%, {int(revs)} rev)"
+                filter_rows.append((score, r, tag))
+            else:
+                uncertainty = 1.0 - abs(p - 0.5) * 2.0
+                score = uncertainty + 0.9 * disagreement + 0.2 * math.log1p(revs)
+                tag = f"Backtest REVIEW check ({p * 100:.0f}%, Cold {(pc or p) * 100:.0f}%)"
+                review_rows.append((score, r, tag))
+
+        pass_rows.sort(key=lambda x: x[0], reverse=True)
+        filter_rows.sort(key=lambda x: x[0], reverse=True)
+        review_rows.sort(key=lambda x: x[0], reverse=True)
+
+        cap = 8
+        buckets = [pass_rows[:cap], filter_rows[:cap], review_rows[:cap]]
+        interleaved: list[tuple[Any, str]] = []
+        for idx in range(cap):
+            for b in buckets:
+                if idx < len(b):
+                    interleaved.append((b[idx][1], b[idx][2]))
+
+        remaining_total = len(interleaved)
+        excluded = exclude_ids or set()
+        for row_item, tag in interleaved:
+            if row_item["item_id"] not in excluded:
+                return _serialize_game(row_item), tag, remaining_total
+        return None, None, remaining_total
+
     remaining_total = len(scoped_rows)
     excluded = exclude_ids or set()
     candidates = [r for r in scoped_rows if r["item_id"] not in excluded]
@@ -410,9 +482,11 @@ def create_app(db_path: Path | None = None, model_path: Path | None = None) -> F
     @app.get("/api/next-item")
     def api_next_item(
         mode: str = Query(
-            "active", pattern="^(active|disagreement|review|recent|revisit|all_disagreement)$"
+            "active",
+            pattern="^(active|backtest|disagreement|review|recent|revisit|all_disagreement)$",
         ),
         exclude: str = Query(""),
+        release_date: str = Query(""),
         item_id: str | None = Query(None),
     ) -> dict[str, Any]:
         with db_session(target_db) as conn:
@@ -432,7 +506,10 @@ def create_app(db_path: Path | None = None, model_path: Path | None = None) -> F
 
             exclude_ids = {s.strip() for s in exclude.split(",") if s.strip()}
             game, reason, remaining = pick_next_triage_item(
-                conn, mode=mode, exclude_ids=exclude_ids
+                conn,
+                mode=mode,
+                exclude_ids=exclude_ids,
+                release_date=release_date.strip() or None,
             )
             return {
                 "game": game,
@@ -540,6 +617,8 @@ def create_app(db_path: Path | None = None, model_path: Path | None = None) -> F
         reviewer: str = Query("ai-browser"),
         scope: str = Query("human_labeled", pattern="^(human_labeled|unlabeled|all)$"),
         exclude: str = Query(""),
+        release_date: str = Query(""),
+        appids: str = Query(""),
         item_id: str | None = Query(None),
     ) -> dict[str, Any]:
         """Serve the next blind game dossier (no human labels, no model predictions) for an AI reviewer."""
@@ -557,10 +636,31 @@ def create_app(db_path: Path | None = None, model_path: Path | None = None) -> F
                 }
 
             where = ["i.platform = 'steam'", "ar.item_id IS NULL"]
+            params: list[Any] = [norm_reviewer]
             if scope == "human_labeled":
                 where.append("e.item_id IS NOT NULL")
             elif scope == "unlabeled":
                 where.append("e.item_id IS NULL")
+
+            if release_date.strip():
+                from datetime import datetime, timezone
+
+                try:
+                    dt = datetime.strptime(release_date.strip(), "%Y-%m-%d").replace(
+                        tzinfo=timezone.utc
+                    )
+                    day_start = int(dt.timestamp())
+                    where.append("i.release_ts >= ? AND i.release_ts < ?")
+                    params.extend([day_start, day_start + 86400])
+                except ValueError:
+                    where.append("i.release_date LIKE ?")
+                    params.append(f"%{release_date.strip()}%")
+
+            parsed_appids = [int(s.strip()) for s in appids.split(",") if s.strip().isdigit()]
+            if parsed_appids:
+                ph = ",".join("?" for _ in parsed_appids)
+                where.append(f"g.appid IN ({ph})")
+                params.extend(parsed_appids)
 
             sql = f"""
             SELECT
@@ -579,7 +679,7 @@ def create_app(db_path: Path | None = None, model_path: Path | None = None) -> F
             WHERE {' AND '.join(where)}
             ORDER BY i.release_ts DESC, g.appid ASC
             """
-            rows = conn.execute(sql, (norm_reviewer,)).fetchall()
+            rows = conn.execute(sql, params).fetchall()
             excluded = {s.strip() for s in exclude.split(",") if s.strip()}
             candidates = [r for r in rows if r["item_id"] not in excluded]
             return {
@@ -724,9 +824,11 @@ def create_app(db_path: Path | None = None, model_path: Path | None = None) -> F
         where = ["i.platform = 'steam'"]
         params: list[Any] = []
         if q.strip():
-            where.append("(i.title LIKE ? OR i.publisher_name LIKE ? OR i.creator_name LIKE ?)")
+            where.append(
+                "(i.title LIKE ? OR i.publisher_name LIKE ? OR i.creator_name LIKE ? OR i.release_date LIKE ?)"
+            )
             like = f"%{q.strip()}%"
-            params.extend([like, like, like])
+            params.extend([like, like, like, like])
         if ai_only:
             where.append("g.ai_disclosed = 1")
         if verdict.strip().upper() in VERDICTS:
@@ -910,12 +1012,14 @@ INDEX_HTML = """<!doctype html>
         <label style="font-size:13px;color:var(--muted);">Queue:</label>
         <select id="queue-mode" onchange="onModeChange()">
           <option value="active">Active Learning (Uncertain + Disagreement Only)</option>
+          <option value="backtest">Backtest Audit (Balanced PASS / FILTER / REVIEW)</option>
           <option value="review">Review Zone Only (35%–70%)</option>
           <option value="disagreement">Full vs. Cold Disagreement (&ge;20%)</option>
           <option value="recent">All Unlabeled (Newest First)</option>
           <option value="revisit">Flagged to Revisit</option>
           <option value="all_disagreement">Audit All Full/Cold Disagreements</option>
         </select>
+        <input type="text" id="queue-date" placeholder="Date (YYYY-MM-DD)" onchange="onModeChange()" style="width:140px;" />
         <span id="remaining-badge" style="font-size:13px;color:var(--muted);"></span>
       </div>
       <div class="queue-controls">
@@ -956,7 +1060,7 @@ INDEX_HTML = """<!doctype html>
 
   <section id="view-browse" class="hidden">
     <div class="toolbar">
-      <input type="text" id="q" placeholder="Filter by title, developer, publisher..." oninput="loadGames()" style="min-width:240px;" />
+      <input type="text" id="q" placeholder="Filter by title, dev, publisher, or date (e.g. Nov 15, 2026)..." oninput="loadGames()" style="min-width:290px;" />
       <select id="sort" onchange="loadGames()">
         <option value="lowest">Lowest P(Earnest) First</option>
         <option value="highest">Highest P(Earnest) First</option>
@@ -1235,7 +1339,9 @@ function renderTriageCard(g, queueReason) {
 
 async function loadNextItem(explicitItemId = null) {
   const mode = document.getElementById('queue-mode').value;
+  const qDate = (document.getElementById('queue-date')?.value || '').trim();
   let url = `/api/next-item?mode=${encodeURIComponent(mode)}`;
+  if (qDate) url += `&release_date=${encodeURIComponent(qDate)}`;
   if (explicitItemId) {
     url += `&item_id=${encodeURIComponent(explicitItemId)}`;
   } else if (skippedIds.size > 0) {
@@ -1588,6 +1694,9 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'z') undoLast();
 });
 
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('mode')) document.getElementById('queue-mode').value = urlParams.get('mode');
+if (urlParams.get('date')) document.getElementById('queue-date').value = urlParams.get('date');
 loadNextItem();
 </script>
 </body>
@@ -1814,6 +1923,8 @@ async function loadNext() {
   const reviewer = document.getElementById('reviewer-name').value.trim() || 'ai-browser';
   const scope = document.getElementById('scope-select').value;
   let url = `/api/blind/next-item?reviewer=${encodeURIComponent(reviewer)}&scope=${encodeURIComponent(scope)}`;
+  if (blindReleaseDate) url += `&release_date=${encodeURIComponent(blindReleaseDate)}`;
+  if (blindAppids) url += `&appids=${encodeURIComponent(blindAppids)}`;
   if (skipped.size > 0) url += `&exclude=${encodeURIComponent(Array.from(skipped).join(','))}`;
   const res = await fetch(url);
   const data = await res.json();
@@ -1868,6 +1979,8 @@ function skipBlind() {
 }
 
 const params = new URLSearchParams(window.location.search);
+const blindReleaseDate = (params.get('date') || params.get('release_date') || '').trim();
+const blindAppids = (params.get('appids') || '').trim();
 if (params.get('reviewer')) document.getElementById('reviewer-name').value = params.get('reviewer');
 if (params.get('model')) document.getElementById('ai-model-name').value = params.get('model');
 if (params.get('effort')) document.getElementById('ai-reasoning-effort').value = params.get('effort').toLowerCase();

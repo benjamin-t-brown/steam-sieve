@@ -14,7 +14,7 @@ import httpx
 import numpy as np
 
 from steamsieve.config import HTTP_TIMEOUT_SEC, USER_AGENT
-from steamsieve.db import save_embedding, utc_now_iso
+from steamsieve.db import normalize_publisher_key, save_embedding, utc_now_iso
 from steamsieve.features.embeddings import (
     EmbeddingBackend,
     compute_image_entropy,
@@ -47,14 +47,17 @@ LLM_BOILERPLATE_PHRASES = (
     "endless possibilities",
 )
 
-# Features available even on launch day (before reviews/curators accumulate)
+# Features available even on launch day (before reviews/curators accumulate).
+# NOTE: Famous-catalog proxy shortcuts (`age_days`, `dlc_count`, `has_trading_cards`,
+# `has_website`, `has_support_url`, `has_cloud_saves`, raw `screenshot_count`) are still
+# stored in `item_features.features_json` for inspection, but excluded from model features
+# because they caused severe distribution-shift overfitting on new indie releases.
 COLD_START_FEATURES = [
     "price_usd",
     "is_free",
     "discount_percent",
     "early_access",
     "coming_soon",
-    "age_days",
     "title_len",
     "title_word_count",
     "title_punct_density",
@@ -66,17 +69,11 @@ COLD_START_FEATURES = [
     "language_count",
     "has_demo",
     "demo_count",
-    "dlc_count",
     "achievement_count",
     "movie_count",
-    "screenshot_count",
     "tag_count",
     "category_count",
-    "has_website",
-    "has_support_url",
     "has_controller_support",
-    "has_cloud_saves",
-    "has_trading_cards",
     "ai_disclosed",
     "ai_disclosure_len",
     "ai_is_art_assets",
@@ -87,6 +84,11 @@ COLD_START_FEATURES = [
     "pub_ai_disclosed_ratio",
     "pub_other_avg_pos_ratio",
     "pub_other_avg_playtime_hrs",
+    "pub_steam_total_games",
+    "pub_steam_max_90d_burst",
+    "pub_steam_games_per_year",
+    "pub_steam_median_gap_days",
+    "pub_steam_title_template_ratio",
     "capsule_screenshot_cosine",
     "screenshot_diversity",
     "screenshot_visual_entropy",
@@ -95,15 +97,13 @@ COLD_START_FEATURES = [
     "max_same_pub_img_sim",
 ]
 
+# NOTE: `metacritic_score`, `trusted_curator_*` (famous-seed proxies), and
+# `neg_median_playtime_hrs` / `playtime_pos_neg_ratio` (missing on 100%-positive small indies)
+# are stored in `features_json` for inspection but excluded from `POST_LAUNCH_FEATURES`.
 POST_LAUNCH_FEATURES = [
-    "metacritic_score",
-    "trusted_curator_score",
-    "trusted_curator_count",
     "positive_ratio",
     "pos_median_playtime_hrs",
-    "neg_median_playtime_hrs",
     "pos_p90_playtime_hrs",
-    "playtime_pos_neg_ratio",
     "low_game_count_pos_ratio",
     "free_key_pos_ratio",
     "review_burstiness_48h",
@@ -404,6 +404,10 @@ def extract_all_features(
     # 4. Publisher & Curator aggregates
     by_pub = _build_publisher_aggregates(rows, now_ts)
     curator_map = _load_curator_scores(conn)
+    pub_profile_map: dict[str, sqlite3.Row] = {
+        r["publisher_key"]: r
+        for r in conn.execute("SELECT * FROM publisher_profiles").fetchall()
+    }
 
     # 5. Assemble and store tabular feature rows
     updated_at = utc_now_iso()
@@ -429,12 +433,40 @@ def extract_all_features(
         )
 
         pub_feats = _compute_publisher_features(item_id, r["publisher_name"], by_pub, now_ts)
+        pub_prof = pub_profile_map.get(normalize_publisher_key(r["publisher_name"]))
+        if pub_prof is not None:
+            pub_steam_feats: dict[str, float | None] = {
+                "pub_steam_total_games": float(pub_prof["steam_total_games"]),
+                "pub_steam_max_90d_burst": float(pub_prof["recent_90d_burst"]),
+                "pub_steam_games_per_year": (
+                    float(pub_prof["games_per_year"])
+                    if pub_prof["games_per_year"] is not None
+                    else None
+                ),
+                "pub_steam_median_gap_days": (
+                    float(pub_prof["median_gap_days"])
+                    if pub_prof["median_gap_days"] is not None
+                    else None
+                ),
+                "pub_steam_title_template_ratio": float(pub_prof["title_template_ratio"] or 0.0),
+            }
+        else:
+            pub_steam_feats = {
+                "pub_steam_total_games": None,
+                "pub_steam_max_90d_burst": None,
+                "pub_steam_games_per_year": None,
+                "pub_steam_median_gap_days": None,
+                "pub_steam_title_template_ratio": None,
+            }
         vis_feats = visual_metrics.get(item_id, {})
         sim_feats = sim_metrics.get(item_id, {})
         cur_score, cur_count = curator_map.get(item_id, (0.0, 0))
 
         pos_pt = r["pos_median_playtime_hrs"]
         neg_pt = r["neg_median_playtime_hrs"]
+        # Do not leave neg_median_playtime_hrs as NaN on 100%-positive games with zero negative reviews
+        if pos_pt is not None and neg_pt is None:
+            neg_pt = pos_pt
         pt_ratio = (
             float(pos_pt) / max(float(neg_pt), 0.1)
             if pos_pt is not None and neg_pt is not None
@@ -482,6 +514,7 @@ def extract_all_features(
             "ai_is_art_assets": float(1 if (ai_text and AI_ART_PATTERN.search(ai_text)) else 0),
             "dev_equals_pub": float(1 if (dev_name and dev_name == pub_name) else 0),
             **pub_feats,
+            **pub_steam_feats,
             "capsule_screenshot_cosine": vis_feats.get("capsule_screenshot_cosine"),
             "screenshot_diversity": vis_feats.get("screenshot_diversity"),
             "screenshot_visual_entropy": vis_feats.get("screenshot_visual_entropy"),

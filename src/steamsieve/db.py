@@ -112,6 +112,20 @@ CREATE TABLE IF NOT EXISTS curator_recommendations (
 
 CREATE INDEX IF NOT EXISTS idx_curator_recs_item ON curator_recommendations(item_id);
 
+CREATE TABLE IF NOT EXISTS publisher_profiles (
+    publisher_key TEXT PRIMARY KEY,
+    publisher_name TEXT NOT NULL,
+    steam_total_games INTEGER NOT NULL DEFAULT 0,
+    sampled_count INTEGER NOT NULL DEFAULT 0,
+    recent_90d_burst INTEGER NOT NULL DEFAULT 0,
+    recent_365d_count INTEGER NOT NULL DEFAULT 0,
+    games_per_year REAL,
+    median_gap_days REAL,
+    title_template_ratio REAL NOT NULL DEFAULT 0.0,
+    sample_titles_json TEXT,
+    fetched_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS embeddings (
     item_id TEXT NOT NULL REFERENCES items(item_id) ON DELETE CASCADE,
     kind TEXT NOT NULL,
@@ -771,11 +785,57 @@ def delete_ai_review(
     return cur.rowcount
 
 
+def normalize_publisher_key(publisher_name: str | None) -> str:
+    return (publisher_name or "").strip().lower()
+
+
+def upsert_publisher_profile(conn: sqlite3.Connection, profile: dict[str, Any]) -> None:
+    pub_name = (profile.get("publisher_name") or "").strip()
+    pub_key = normalize_publisher_key(profile.get("publisher_key") or pub_name)
+    if not pub_key:
+        return
+    conn.execute(
+        """
+        INSERT INTO publisher_profiles (
+            publisher_key, publisher_name, steam_total_games, sampled_count,
+            recent_90d_burst, recent_365d_count, games_per_year, median_gap_days,
+            title_template_ratio, sample_titles_json, fetched_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(publisher_key) DO UPDATE SET
+            publisher_name = excluded.publisher_name,
+            steam_total_games = excluded.steam_total_games,
+            sampled_count = excluded.sampled_count,
+            recent_90d_burst = excluded.recent_90d_burst,
+            recent_365d_count = excluded.recent_365d_count,
+            games_per_year = excluded.games_per_year,
+            median_gap_days = excluded.median_gap_days,
+            title_template_ratio = excluded.title_template_ratio,
+            sample_titles_json = excluded.sample_titles_json,
+            fetched_at = excluded.fetched_at
+        """,
+        (
+            pub_key,
+            pub_name or pub_key,
+            int(profile.get("steam_total_games") or 0),
+            int(profile.get("sampled_count") or 0),
+            int(profile.get("recent_90d_burst") or 0),
+            int(profile.get("recent_365d_count") or 0),
+            profile.get("games_per_year"),
+            profile.get("median_gap_days"),
+            float(profile.get("title_template_ratio") or 0.0),
+            json.dumps(profile.get("sample_titles") or []),
+            utc_now_iso(),
+        ),
+    )
+
+
 def get_db_stats(conn: sqlite3.Connection) -> dict[str, int]:
     tables = [
         "items",
         "steam_games",
         "steam_reviews_summary",
+        "publisher_profiles",
         "curators",
         "curator_recommendations",
         "embeddings",

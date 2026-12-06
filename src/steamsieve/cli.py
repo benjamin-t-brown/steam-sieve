@@ -45,7 +45,12 @@ from steamsieve.model.train import (
     evaluate_cv_models,
     train_earnestness_models,
 )
-from steamsieve.sources.steam import SteamSource, ingest_appids, ingest_curator
+from steamsieve.sources.steam import (
+    SteamSource,
+    ingest_appids,
+    ingest_curator,
+    ingest_publisher_profiles,
+)
 
 app = typer.Typer(help="SteamSieve: earnestness & legitimacy sieve for Steam listings.")
 console = Console()
@@ -137,6 +142,139 @@ def ingest_recent(
             )
     console.print(
         f"[green]Done.[/green] Ingested={stats['ingested']}, Skipped={stats['skipped']}, Failed={stats['failed']}"
+    )
+
+
+@app.command("ingest-date")
+def ingest_date(
+    date: str = typer.Argument(..., help="Target release date in YYYY-MM-DD (UTC), e.g. 2026-11-15."),
+    limit: Optional[int] = typer.Option(None, help="Optional max number of games to pull from that date."),
+    force: bool = typer.Option(False, help="Re-fetch games already in the database."),
+    db: Optional[Path] = typer.Option(None, help="Path to SQLite database."),
+) -> None:
+    """Discover and ingest Steam games released on a specific historical date (for out-of-sample backtests)."""
+    target = init_db(db)
+    with SteamSource() as src:
+        console.print(f"Searching Steam releases for {date}...")
+        appids = src.discover_apps_by_date(date, limit=limit)
+        if not appids:
+            console.print(f"[yellow]No Steam games found for release date {date}.[/yellow]")
+            raise typer.Exit(1)
+        console.print(f"Found {len(appids)} games released on {date}. Ingesting...")
+        with db_session(target) as conn:
+            stats = ingest_appids(
+                conn,
+                appids,
+                source=src,
+                skip_existing=not force,
+                fetch_reviews=True,
+                on_progress=lambda i, n, aid, msg: console.print(f"[{i}/{n}] {aid}: {msg}"),
+            )
+    console.print(
+        f"[green]Done ({date}).[/green] Ingested={stats['ingested']}, Skipped={stats['skipped']}, Failed={stats['failed']}"
+    )
+
+
+@app.command("backtest-date")
+def backtest_date(
+    date: str = typer.Argument(..., help="Target release date in YYYY-MM-DD (UTC), e.g. 2026-11-15."),
+    db: Optional[Path] = typer.Option(None, help="Path to SQLite database."),
+) -> None:
+    """Measure model PASS/REVIEW/FILTER accuracy against human labels for a specific release date."""
+    from datetime import datetime, timezone
+
+    dt = datetime.strptime(date.strip(), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    day_start = int(dt.timestamp())
+    day_end = day_start + 86400
+
+    target = db or DB_PATH
+    with db_session(target) as conn:
+        rows = conn.execute(
+            """
+            SELECT g.appid, i.title, i.release_date,
+                   p.p_earnest, p.p_earnest_cold, p.verdict,
+                   e.label AS human_label, e.reject_reason
+            FROM items i
+            JOIN steam_games g ON g.item_id = i.item_id
+            LEFT JOIN predictions p ON p.item_id = i.item_id
+            LEFT JOIN earnestness_labels e ON e.item_id = i.item_id
+            WHERE i.release_ts >= ? AND i.release_ts < ?
+            ORDER BY COALESCE(p.p_earnest, -1) DESC, i.title ASC
+            """,
+            (day_start, day_end),
+        ).fetchall()
+
+    if not rows:
+        console.print(f"[yellow]No games in DB for {date}. Run `steamsieve ingest-date {date}` first.[/yellow]")
+        raise typer.Exit(1)
+
+    total = len(rows)
+    scored = [r for r in rows if r["verdict"] is not None]
+    labeled = [r for r in scored if r["human_label"] is not None]
+    console.print(
+        f"[bold]Backtest for {date}[/bold] — Total={total} | Scored={len(scored)} | Human-checked={len(labeled)}"
+    )
+
+    v_counts = {v: sum(1 for r in scored if r["verdict"] == v) for v in VERDICTS}
+    console.print(
+        f"Model Verdicts: [green]PASS={v_counts['PASS']}[/green] | "
+        f"[yellow]REVIEW={v_counts['REVIEW']}[/yellow] | "
+        f"[red]FILTER={v_counts['FILTER']}[/red]"
+    )
+
+    if labeled:
+        mtable = Table(title=f"Model Verdict vs. Human Reality ({date}, n={len(labeled)} checked)")
+        mtable.add_column("Model \\ Human", style="cyan")
+        mtable.add_column("Earnest", justify="right", style="green")
+        mtable.add_column("Borderline", justify="right", style="yellow")
+        mtable.add_column("Reject", justify="right", style="red")
+        for v in VERDICTS:
+            sub = [r for r in labeled if r["verdict"] == v]
+            mtable.add_row(
+                v,
+                str(sum(1 for r in sub if r["human_label"] == "earnest")),
+                str(sum(1 for r in sub if r["human_label"] == "borderline")),
+                str(sum(1 for r in sub if r["human_label"] == "reject")),
+            )
+        console.print(mtable)
+
+        earnest_rows = [r for r in labeled if r["human_label"] == "earnest"]
+        reject_rows = [r for r in labeled if r["human_label"] == "reject"]
+        if earnest_rows:
+            false_hides = sum(1 for r in earnest_rows if r["verdict"] == "FILTER")
+            console.print(
+                f"Earnest protection: {len(earnest_rows) - false_hides}/{len(earnest_rows)} kept "
+                f"(false-hidden={false_hides}/{len(earnest_rows)} = {false_hides/len(earnest_rows):.1%})"
+            )
+        if reject_rows:
+            caught = sum(1 for r in reject_rows if r["verdict"] == "FILTER")
+            flagged = sum(1 for r in reject_rows if r["verdict"] in ("FILTER", "REVIEW"))
+            console.print(
+                f"Slop catch rate: {caught}/{len(reject_rows)} auto-filtered ({caught/len(reject_rows):.1%}) | "
+                f"{flagged}/{len(reject_rows)} filtered or flagged ({flagged/len(reject_rows):.1%})"
+            )
+
+
+@app.command("fetch-publishers")
+def fetch_publishers_cmd(
+    force: bool = typer.Option(False, help="Re-fetch publishers already cached in publisher_profiles."),
+    db: Optional[Path] = typer.Option(None, help="Path to SQLite database."),
+) -> None:
+    """Fetch and cache live Steam catalog velocity and title-template stats for all publishers in the DB."""
+    target = init_db(db)
+    with db_session(target) as conn:
+        stats = ingest_publisher_profiles(
+            conn,
+            skip_existing=not force,
+            on_progress=lambda i, n, pub, msg: (
+                console.print(f"[{i}/{n}] {pub}: {msg}")
+                if (i == n or i % 15 == 0 or "burst90=" in msg and not msg.endswith("burst90=1 tmpl=0%"))
+                else None
+            ),
+        )
+    console.print(
+        f"[green]Publisher profiles updated.[/green] "
+        f"Fetched={stats['fetched']}, Skipped={stats['skipped']}, Failed={stats['failed']}"
     )
 
 

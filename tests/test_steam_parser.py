@@ -1,6 +1,7 @@
 """Tests for Steam HTML parsing and review forensics."""
 
 from steamsieve.sources.steam import (
+    compute_publisher_catalog_stats,
     compute_review_forensics,
     count_supported_languages,
     parse_steam_release_ts,
@@ -110,3 +111,39 @@ def test_compute_review_forensics() -> None:
     assert abs(f["free_key_pos_ratio"] - (2 / 3)) < 1e-6
     assert abs(f["slop_keyword_neg_ratio"] - 1.0) < 1e-6
     assert abs(f["review_burstiness_48h"] - 1.0) < 1e-6
+
+
+def test_compute_publisher_catalog_stats_separates_farm_from_indie() -> None:
+    farm = compute_publisher_catalog_stats(
+        "Clanwirtschaft.de",
+        total_count=5,
+        items=[
+            ("Mischka Cars", parse_steam_release_ts("Nov 25, 2026")),
+            ("MischkaSpace", parse_steam_release_ts("Nov 15, 2026")),
+            ("Mischka Golf", parse_steam_release_ts("Nov 12, 2026")),
+            ("Mischkablaster", parse_steam_release_ts("Oct 28, 2026")),
+            ("Mischkalon", parse_steam_release_ts("Oct 14, 2026")),
+        ],
+    )
+    assert farm["steam_total_games"] == 5
+    assert farm["recent_90d_burst"] == 5
+    assert farm["games_per_year"] > 30.0
+    assert farm["median_gap_days"] < 15.0
+    assert farm["title_template_ratio"] == 1.0
+
+    indie = compute_publisher_catalog_stats(
+        "Supergiant Games",
+        total_count=5,
+        items=[
+            ("Hades II", parse_steam_release_ts("Sep 25, 2025")),
+            ("Hades", parse_steam_release_ts("Sep 17, 2020")),
+            ("Pyre", parse_steam_release_ts("Jul 25, 2017")),
+            ("Transistor", parse_steam_release_ts("May 20, 2014")),
+            ("Bastion", parse_steam_release_ts("Aug 16, 2011")),
+        ],
+    )
+    assert indie["steam_total_games"] == 5
+    assert indie["recent_90d_burst"] == 1
+    assert indie["games_per_year"] < 1.0
+    assert indie["median_gap_days"] > 1000.0
+    assert indie["title_template_ratio"] == 0.0
