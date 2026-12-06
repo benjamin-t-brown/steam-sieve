@@ -276,10 +276,6 @@ def pick_next_triage_item(
         where_clause += " AND e.item_id IS NULL"
 
     rows = conn.execute(f"{GAME_QUERY} {where_clause}").fetchall()
-    remaining_total = len(rows)
-    candidates = [r for r in rows if r["item_id"] not in excluded]
-    if not candidates:
-        return None, None, remaining_total
 
     def _p_vals(r: Any) -> tuple[float | None, float | None, float | None]:
         p = r["p_earnest"]
@@ -294,6 +290,29 @@ def pick_next_triage_item(
             float(pf) if pf is not None else None,
             float(pc) if pc is not None else None,
         )
+
+    def _in_queue_scope(r: Any) -> bool:
+        p, pf, pc = _p_vals(r)
+        disagreement = abs(pf - pc) if (pf is not None and pc is not None) else 0.0
+        if mode == "review":
+            return p is not None and (r["verdict"] == "REVIEW" or (0.35 <= p < 0.70))
+        if mode == "disagreement":
+            return disagreement >= 0.20
+        if mode == "active":
+            # Only queue high-leverage items: unscored, REVIEW zone, or notable full/cold disagreement
+            if p is None:
+                return True
+            if r["verdict"] == "REVIEW" or (0.35 <= p < 0.70):
+                return True
+            return disagreement >= 0.20
+        return True
+
+    scoped_rows = [r for r in rows if _in_queue_scope(r)]
+    remaining_total = len(scoped_rows)
+    excluded = exclude_ids or set()
+    candidates = [r for r in scoped_rows if r["item_id"] not in excluded]
+    if not candidates:
+        return None, None, remaining_total
 
     def _score_candidate(r: Any) -> tuple[float, str]:
         p, pf, pc = _p_vals(r)
@@ -890,10 +909,10 @@ INDEX_HTML = """<!doctype html>
       <div class="queue-controls">
         <label style="font-size:13px;color:var(--muted);">Queue:</label>
         <select id="queue-mode" onchange="onModeChange()">
-          <option value="active">Active Learning (Uncertain + Disagreement)</option>
-          <option value="disagreement">Full vs. Cold Disagreement</option>
-          <option value="review">Review Zone Only</option>
-          <option value="recent">Newest Unlabeled Releases</option>
+          <option value="active">Active Learning (Uncertain + Disagreement Only)</option>
+          <option value="review">Review Zone Only (35%–70%)</option>
+          <option value="disagreement">Full vs. Cold Disagreement (&ge;20%)</option>
+          <option value="recent">All Unlabeled (Newest First)</option>
           <option value="revisit">Flagged to Revisit</option>
           <option value="all_disagreement">Audit All Full/Cold Disagreements</option>
         </select>

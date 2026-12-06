@@ -153,10 +153,10 @@ def test_triage_active_queue_undo_and_retrain(tmp_path: Path) -> None:
 
     client = TestClient(create_app(db_file, model_path=model_file))
 
-    # Active queue should pick steam:4006 first (most uncertain + largest disagreement)
+    # Active queue should ONLY include uncertain / disagreement games (4006 and 5006, not confident 4005/5005)
     q1 = client.get("/api/next-item?mode=active").json()
     assert q1["game"]["item_id"] == "steam:4006"
-    assert q1["remaining_unlabeled"] == 4
+    assert q1["remaining_unlabeled"] == 2
     assert q1["can_undo"] is False
 
     # Label steam:4006 with MULTIPLE reasons + needs_revisit=True

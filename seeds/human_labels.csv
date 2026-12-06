@@ -15,9 +15,12 @@ appid,label,reject_reason,needs_revisit,source,title,notes,created_at
 1540920,earnest,,0,web_ui,Neonverse Defenders,,2026-12-05T23:17:44.690164+00:00
 1752080,earnest,,0,web_ui,HUNGER,,2026-12-06T03:08:46.424252+00:00
 1904360,reject,low_effort_derivation,0,web_ui,Pawn Shop Simulator,,2026-12-05T23:32:45.167243+00:00
+1962663,earnest,,0,web_ui,Call of Duty®: Warzone™,,2026-12-06T04:05:47.371689+00:00
 1992180,borderline,"asset_flip,low_effort_derivation,joke_or_test",0,web_ui,Foreclosure Simulator,,2026-12-06T03:06:46.571810+00:00
 2212680,reject,"ai_clone,low_effort_derivation",0,web_ui,Evil Of Fate,,2026-12-05T23:32:55.475622+00:00
 2272360,earnest,,0,web_ui,"Warhammer 40,000: Dawn of War IV",,2026-12-06T02:37:05.232391+00:00
+2435520,reject,"low_effort_derivation,thin_prototype,joke_or_test",0,web_ui,Avalanca,,2026-12-06T04:23:44.650747+00:00
+2458590,earnest,,0,web_ui,Wizavior,,2026-12-06T04:23:03.547518+00:00
 2559270,earnest,,0,web_ui,Gym Simulator 24,,2026-12-06T02:13:16.331699+00:00
 2594540,earnest,,0,web_ui,Motel Manager Simulator,,2026-12-06T03:01:08.634085+00:00
 2598930,reject,low_effort_derivation,0,web_ui,Game Store Simulator,,2026-12-05T23:18:24.372800+00:00
@@ -27,10 +30,12 @@ appid,label,reject_reason,needs_revisit,source,title,notes,created_at
 2767030,earnest,,0,web_ui,Marvel Rivals,,2026-12-06T03:00:35.501256+00:00
 2787860,earnest,,0,web_ui,Mythical Whalers,,2026-12-06T03:10:42.195113+00:00
 2870790,earnest,,0,web_ui,Dumpster Gang,,2026-12-06T03:15:36.002856+00:00
+2872640,reject,thin_prototype,0,web_ui,The Digital Void,,2026-12-06T04:31:28.744811+00:00
 2889940,reject,"asset_flip,cash_grab,ai_clone,low_effort_derivation",0,web_ui,Enforcers Revolt,,2026-12-06T03:02:59.477290+00:00
 2916430,earnest,,0,web_ui,Fast Food Simulator,,2026-12-06T02:28:43.477469+00:00
+2916700,earnest,,0,web_ui,Attack on Titan 3 / A.O.T. 3,,2026-12-06T04:30:28.659746+00:00
 2923390,earnest,,0,web_ui,Clothing Store Simulator,,2026-12-06T03:11:09.520803+00:00
-2932600,reject,low_effort_derivation,0,web_ui,Float Your Goat,,2026-12-05T23:34:56.752140+00:00
+2932600,borderline,"low_effort_derivation,thin_prototype",0,web_ui,Float Your Goat,,2026-12-06T03:48:21.805413+00:00
 2961880,reject,low_effort_derivation,0,web_ui,Grocery Store Simulator,,2026-12-05T23:21:29.194578+00:00
 3006630,earnest,,0,web_ui,Loser Simulator,,2026-12-05T23:23:50.418985+00:00
 3060060,reject,low_effort_derivation,0,web_ui,Titanium Nephilim,,2026-12-05T22:38:24.523410+00:00
@@ -48,12 +53,15 @@ appid,label,reject_reason,needs_revisit,source,title,notes,created_at
 3764200,earnest,,0,web_ui,Resident Evil Requiem,,2026-12-06T03:15:38.151271+00:00
 3784750,borderline,thin_prototype,0,web_ui,Sea of Tranquility,,2026-12-06T02:57:26.656883+00:00
 3788110,earnest,,0,web_ui,DungeonBox,,2026-12-05T22:42:33.209311+00:00
+3820880,reject,thin_prototype,0,web_ui,Rush Roulette,,2026-12-06T04:25:18.790841+00:00
 3859750,earnest,,0,web_ui,Lawn Care Simulator,,2026-12-06T01:56:56.724565+00:00
 3922810,reject,low_effort_derivation,0,web_ui,Pure Shinty,,2026-12-05T22:37:04.604621+00:00
 3935200,earnest,,0,web_ui,North Pole Workshop,,2026-12-05T23:19:52.098381+00:00
 4031480,reject,"low_effort_derivation,thin_prototype",0,web_ui,Combined Arms Brigade,,2026-12-06T03:14:18.004223+00:00
 4050260,borderline,thin_prototype,0,web_ui,King's Haven,,2026-12-06T02:29:06.923619+00:00
 4071450,borderline,thin_prototype,0,web_ui,Pink Light,,2026-12-06T02:20:14.415274+00:00
+4080220,earnest,,0,web_ui,EA SPORTS FC™ 27,,2026-12-06T04:07:33.203345+00:00
+4094490,reject,thin_prototype,0,web_ui,Pixelpolis Neon,,2026-12-06T04:07:01.008077+00:00
 4129970,earnest,,0,web_ui,Late Night Chats,,2026-12-05T23:31:52.754364+00:00
 4162040,earnest,,0,web_ui,Zenless Zone Zero,,2026-12-06T03:12:14.714048+00:00
 4167640,earnest,,0,web_ui,Horde of Distraction,,2026-12-05T23:11:00.144549+00:00
@@ -69,13 +77,14 @@ appid,label,reject_reason,needs_revisit,source,title,notes,created_at
 4456110,earnest,,0,web_ui,Planet No More,,2026-12-06T01:59:14.777375+00:00
 4459420,earnest,,0,web_ui,Moonlight Cornelia,,2026-12-06T02:00:40.769397+00:00
 4504970,earnest,,0,web_ui,AetherCycle,,2026-12-06T03:06:00.628153+00:00
+4570290,borderline,thin_prototype,0,web_ui,Urban Echoes,,2026-12-06T04:19:15.145151+00:00
 4664320,reject,"ai_clone,low_effort_derivation",0,web_ui,V!be Bunny,,2026-12-05T22:35:52.263454+00:00
 4698090,borderline,thin_prototype,0,web_ui,The Encroaching,,2026-12-06T02:33:55.404378+00:00
 4701930,borderline,thin_prototype,0,web_ui,Caracol - Wars of Religion in the 17th Century,,2026-12-06T02:19:14.261497+00:00
 4763810,reject,"low_effort_derivation,thin_prototype",0,web_ui,Used Car Dealer Simulator,,2026-12-06T02:36:48.187593+00:00
 4799980,reject,ai_clone,0,web_ui,Krampus,,2026-12-05T23:13:41.083987+00:00
 4868530,reject,thin_prototype,0,web_ui,Slimy Dude,,2026-12-06T02:55:38.188593+00:00
-4937480,borderline,,0,web_ui,Mowed Down,,2026-12-05T21:57:10.027885+00:00
+4937480,borderline,low_effort_derivation,0,web_ui,Mowed Down,,2026-12-06T03:50:05.880899+00:00
 4937730,reject,low_effort_derivation,0,web_ui,Moonlit Journey:  Homestead,,2026-12-05T22:57:20.034383+00:00
 4944890,earnest,,0,web_ui,Foosball Champs,,2026-12-05T22:41:25.008854+00:00
 4983380,borderline,"low_effort_derivation,thin_prototype",0,web_ui,The Demon Wins,,2026-12-06T02:34:58.050547+00:00
@@ -89,37 +98,54 @@ appid,label,reject_reason,needs_revisit,source,title,notes,created_at
 5096020,reject,"cash_grab,unrefined_ai_overuse",0,web_ui,LYSSA: Goddess of Rage,,2026-12-06T03:02:06.640694+00:00
 5132120,reject,"ai_clone,low_effort_derivation",0,web_ui,Lunar Mining,,2026-12-05T22:32:06.466842+00:00
 5169130,reject,"unrefined_ai_overuse,thin_prototype,joke_or_test",0,web_ui,Valliberum Memory Challenges,,2026-12-06T02:30:10.486147+00:00
+5170690,reject,thin_prototype,0,web_ui,Techfront,,2026-12-06T04:28:20.094376+00:00
 5176820,earnest,,0,web_ui,DEAD TIME,,2026-12-06T02:09:27.437064+00:00
 5189870,earnest,,0,web_ui,Final Fist,,2026-12-05T23:35:40.046391+00:00
 5213840,reject,joke_or_test,0,web_ui,MEMOLOGY: THE 2000's,,2026-12-05T23:06:37.463245+00:00
 5224820,reject,ai_clone,0,web_ui,Tidy Up the Christmas Market,,2026-12-05T22:46:21.091649+00:00
 5251600,reject,"ai_clone,low_effort_derivation",0,web_ui,Fish on the Floor,,2026-12-05T23:18:02.483774+00:00
 5260000,reject,low_effort_derivation,0,web_ui,Rollamon,,2026-12-05T23:13:29.109426+00:00
+5265530,reject,"ai_clone,low_effort_derivation",0,web_ui,Reign of Hollow,,2026-12-06T04:18:18.713543+00:00
 5275590,earnest,,0,web_ui,Dirt Town,,2026-12-05T22:30:44.908781+00:00
 5306780,reject,"ai_clone,low_effort_derivation",0,web_ui,Too Many Capybaras: Sort Together,,2026-12-05T23:06:49.523741+00:00
 5320000,reject,"ai_clone,unrefined_ai_overuse,low_effort_derivation",0,web_ui,Sort the Red Pandas: Tidy Up & Shelve,,2026-12-06T02:35:38.690143+00:00
 5320140,reject,low_effort_derivation,0,web_ui,The Legend of Pepino,,2026-12-06T02:21:50.985444+00:00
 5322990,reject,"ai_clone,low_effort_derivation",0,web_ui,Tidy Teddy,,2026-12-05T23:01:45.076388+00:00
+5329780,reject,"ai_clone,low_effort_derivation",0,web_ui,Alderun,,2026-12-06T04:04:25.347750+00:00
+5338610,borderline,thin_prototype,0,web_ui,Geostrategy,,2026-12-06T04:10:03.363502+00:00
+5365780,borderline,thin_prototype,0,web_ui,Deckbound,,2026-12-06T04:27:07.223551+00:00
 5414650,reject,"unrefined_ai_overuse,low_effort_derivation",0,web_ui,Padel With Your Friends,,2026-12-06T02:13:36.087420+00:00
+5429470,reject,"low_effort_derivation,thin_prototype",0,web_ui,The Guiding Light,,2026-12-06T04:20:43.203439+00:00
 5436050,earnest,,0,web_ui,Quest For Stoken,,2026-12-05T22:56:13.225908+00:00
+5441480,borderline,thin_prototype,0,web_ui,APEX: Black Monday,,2026-12-06T04:17:44.720994+00:00
 5442760,borderline,"thin_prototype,idle_farm",0,web_ui,UB Mash 3,,2026-12-06T03:16:11.870254+00:00
+5459660,borderline,thin_prototype,0,web_ui,Stock Den,,2026-12-06T04:08:53.958426+00:00
+5460460,reject,thin_prototype,0,web_ui,Realistic Battle Simulator,,2026-12-06T04:07:29.851254+00:00
 5467360,earnest,,0,web_ui,University Architect,,2026-12-05T23:02:57.658889+00:00
 5469630,earnest,,0,web_ui,ASCII Realms,,2026-12-05T23:24:31.619260+00:00
 5481640,reject,low_effort_derivation,0,web_ui,Grounds Crew,,2026-12-05T23:14:09.481391+00:00
 5505560,reject,"ai_clone,low_effort_derivation",0,web_ui,Shine in Shadows,,2026-12-06T03:14:41.668957+00:00
 5513230,borderline,thin_prototype,0,web_ui,Puzzle Duel: Animal Gem Battle,,2026-12-06T02:19:07.797909+00:00
+5518170,reject,thin_prototype,0,web_ui,"Hold Then Break: Tanks on the Rhine, 1985",,2026-12-06T04:16:28.906842+00:00
 5518660,reject,ai_clone,0,web_ui,Brownie Clicker,,2026-12-06T03:09:06.566433+00:00
+5529360,earnest,,0,web_ui,Saltwind: Idle Island Tycoon,,2026-12-06T04:24:34.052718+00:00
 5530330,borderline,low_effort_derivation,0,web_ui,Thornroad,,2026-12-06T03:00:02.483415+00:00
+5533980,reject,"low_effort_derivation,thin_prototype",0,web_ui,The Plushie Atelier,,2026-12-06T04:12:06.401224+00:00
 5536190,earnest,,0,web_ui,Shellcrushers,,2026-12-05T22:40:18.064797+00:00
+5558520,reject,"unrefined_ai_overuse,thin_prototype",0,web_ui,Wakelocked,,2026-12-06T04:30:25.071531+00:00
 5559390,reject,"cash_grab,unrefined_ai_overuse,low_effort_derivation,idle_farm",0,web_ui,Reliquary,,2026-12-06T02:31:14.917126+00:00
+5559670,borderline,"unrefined_ai_overuse,thin_prototype",0,web_ui,Inkvasion,,2026-12-06T04:21:29.516875+00:00
 5568800,earnest,,0,web_ui,FayFeather,,2026-12-05T22:30:38.772322+00:00
 5577270,reject,"ai_clone,low_effort_derivation",0,web_ui,Get Your Cards in a Row,,2026-12-05T23:33:58.182201+00:00
 5577470,reject,unrefined_ai_overuse,0,web_ui,Nova 2,,2026-12-05T23:17:05.653299+00:00
 5577740,reject,"ai_clone,low_effort_derivation",0,web_ui,Arcadeous,,2026-12-05T22:39:00.155251+00:00
+5581480,reject,"unrefined_ai_overuse,low_effort_derivation",0,web_ui,Heroes of the Forgotten Land,,2026-12-06T04:19:39.461625+00:00
 5582390,borderline,unrefined_ai_overuse,0,web_ui,Dynasty Divided: A Three Kingdoms Saga,,2026-12-06T02:21:16.394164+00:00
 5585780,reject,joke_or_test,0,web_ui,Five Nights with the Boys,,2026-12-05T23:08:32.989482+00:00
 5585860,reject,low_effort_derivation,0,web_ui,SEE YOU ON THE ROOF,,2026-12-05T22:58:44.283733+00:00
 5595650,reject,low_effort_derivation,0,web_ui,SARUR,,2026-12-05T22:25:20.545032+00:00
+5606430,borderline,"unrefined_ai_overuse,low_effort_derivation",0,web_ui,Streamer Survivors,,2026-12-06T04:25:58.728045+00:00
 5608850,reject,unrefined_ai_overuse,0,web_ui,Fantasy Abyss,,2026-12-05T23:35:36.524066+00:00
+5609890,reject,thin_prototype,0,web_ui,Magic Might,,2026-12-06T04:05:44.330220+00:00
 5620620,borderline,,0,web_ui,Snoozin' Santa: Gift Heist,,2026-12-05T22:33:39.851346+00:00
 5623210,borderline,,0,web_ui,Last Latch,,2026-12-05T23:05:32.456940+00:00
