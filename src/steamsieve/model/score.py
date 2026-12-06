@@ -1,4 +1,4 @@
-"""Score all Steam games using trained LightGBM models and generate SHAP explanations."""
+"""Score all Steam games with calibrated P(earnest), sieve verdicts, and SHAP explanations."""
 
 from __future__ import annotations
 
@@ -18,7 +18,14 @@ from steamsieve.model.probes import (
     load_embedding_table,
     predict_embedding_probes,
 )
-from steamsieve.model.train import DEFAULT_MODEL_PATH, load_feature_dataframe
+from steamsieve.model.train import (
+    DEFAULT_FILTER_THRESHOLD,
+    DEFAULT_MODEL_PATH,
+    DEFAULT_PASS_THRESHOLD,
+    apply_calibrator,
+    load_feature_dataframe,
+    probability_to_verdict,
+)
 
 FEATURE_LABELS: dict[str, tuple[str, str]] = {
     "pos_median_playtime_hrs": ("Median positive review playtime", "{:.1f} hrs"),
@@ -58,10 +65,21 @@ FEATURE_LABELS: dict[str, tuple[str, str]] = {
     "movie_count": ("Trailer count", "{:.0f}"),
     "has_controller_support": ("Controller support", "{:.0f}"),
     "has_cloud_saves": ("Steam Cloud saves", "{:.0f}"),
-    "emb_text_effort_probe": ("Store text semantic effort signal", "{:.0f}/100"),
-    "emb_capsule_effort_probe": ("Capsule art visual effort signal", "{:.0f}/100"),
-    "emb_screenshot_effort_probe": ("Screenshot visual effort signal", "{:.0f}/100"),
+    "emb_text_earnest_probe": ("Store text earnestness signal", "{:.0%}"),
+    "emb_capsule_earnest_probe": ("Capsule art earnestness signal", "{:.0%}"),
+    "emb_screenshot_earnest_probe": ("Screenshot earnestness signal", "{:.0%}"),
 }
+
+
+def _extract_positive_shap_matrix(raw_shap: Any) -> np.ndarray:
+    """Normalize TreeExplainer output for binary LightGBM to shape (n_samples, n_features)."""
+    if isinstance(raw_shap, list):
+        arr = np.asarray(raw_shap[-1], dtype=np.float64)
+    else:
+        arr = np.asarray(raw_shap, dtype=np.float64)
+    if arr.ndim == 3:
+        arr = arr[:, :, -1]
+    return arr
 
 
 def _format_reason(feat: str, shap_val: float, raw_val: float) -> str:
@@ -76,7 +94,7 @@ def _format_reason(feat: str, shap_val: float, raw_val: float) -> str:
             val_str = fmt.format(raw_val)
         except Exception:
             val_str = f"{raw_val:.2f}"
-    return f"{sign}{shap_val:.1f} pts: {label} ({val_str})"
+    return f"{sign}{shap_val:.2f}: {label} ({val_str})"
 
 
 def score_all_items(
@@ -84,7 +102,7 @@ def score_all_items(
     model_path: Path | None = None,
     top_k_reasons: int = 5,
 ) -> int:
-    """Predict effort scores, cold-start scores, confidence, and SHAP reasons for all items."""
+    """Predict calibrated P(earnest), cold-start P(earnest), verdict, and SHAP reasons."""
     src_path = model_path or DEFAULT_MODEL_PATH
     if not src_path.exists():
         raise FileNotFoundError(
@@ -94,9 +112,13 @@ def score_all_items(
     artifact = joblib.load(src_path)
     full_model = artifact["full_model"]
     cold_model = artifact["cold_start_model"]
+    full_calibrator = artifact.get("full_calibrator")
+    cold_calibrator = artifact.get("cold_calibrator")
     full_features: list[str] = artifact["full_features"]
     cold_features: list[str] = artifact["cold_start_features"]
     embedding_probes: dict[str, Any] = artifact.get("embedding_probes") or {}
+    pass_threshold = float(artifact.get("pass_threshold", DEFAULT_PASS_THRESHOLD))
+    filter_threshold = float(artifact.get("filter_threshold", DEFAULT_FILTER_THRESHOLD))
     version: str = artifact["version"]
 
     df = load_feature_dataframe(conn)
@@ -116,14 +138,16 @@ def score_all_items(
     X_full = df[full_features]
     X_cold = df[cold_features]
 
-    full_preds = np.clip(full_model.predict(X_full), 0.0, 100.0)
-    cold_preds = np.clip(cold_model.predict(X_cold), 0.0, 100.0)
+    raw_full = full_model.predict_proba(X_full)[:, 1]
+    raw_cold = cold_model.predict_proba(X_cold)[:, 1]
+    full_probs = apply_calibrator(full_calibrator, raw_full)
+    cold_probs = apply_calibrator(cold_calibrator, raw_cold)
 
-    # SHAP explanations on both models
+    # SHAP explanations on both binary models (log-odds space for class 1 = earnest)
     full_explainer = shap.TreeExplainer(full_model)
     cold_explainer = shap.TreeExplainer(cold_model)
-    full_shap = np.asarray(full_explainer.shap_values(X_full))
-    cold_shap = np.asarray(cold_explainer.shap_values(X_cold))
+    full_shap = _extract_positive_shap_matrix(full_explainer.shap_values(X_full))
+    cold_shap = _extract_positive_shap_matrix(cold_explainer.shap_values(X_cold))
 
     review_counts = {
         r["item_id"]: int(r["total_reviews"] or 0)
@@ -136,15 +160,19 @@ def score_all_items(
 
         # Smoothly blend cold-start model -> full model as reviews arrive (0 -> 20 reviews)
         alpha = min(max(approx_reviews / 20.0, 0.0), 1.0)
-        blended_score = float(alpha * full_preds[i] + (1.0 - alpha) * cold_preds[i])
+        p_full = float(full_probs[i])
+        p_cold = float(cold_probs[i])
+        p_earnest = float(alpha * p_full + (1.0 - alpha) * p_cold)
+        verdict = probability_to_verdict(p_earnest, pass_threshold, filter_threshold)
 
-        # Confidence combines feature completeness, review availability, and full/cold agreement
+        # Confidence combines feature completeness, review coverage, full/cold agreement, and margin
         non_null_frac = float(X_full.iloc[i].notna().mean())
-        disagreement = abs(float(full_preds[i]) - float(cold_preds[i])) / 100.0
+        disagreement = abs(p_full - p_cold)
+        margin = abs(p_earnest - 0.5) * 2.0
         confidence = float(
             np.clip(
-                0.45 * non_null_frac + 0.35 * alpha + 0.20 * (1.0 - disagreement),
-                0.1,
+                0.35 * non_null_frac + 0.25 * alpha + 0.20 * (1.0 - disagreement) + 0.20 * margin,
+                0.10,
                 0.99,
             )
         )
@@ -163,19 +191,24 @@ def score_all_items(
         reasons = [
             _format_reason(feat_names[j], float(shap_row[j]), float(raw_row.iloc[j]))
             for j in top_idx
-            if abs(float(shap_row[j])) >= 0.1
+            if abs(float(shap_row[j])) >= 0.03
         ]
 
         conn.execute(
             """
             INSERT INTO predictions (
-                item_id, effort_score, cold_start_score, confidence,
-                model_version, reasons_json, scored_at
+                item_id, effort_score, cold_start_score,
+                p_earnest, p_earnest_full, p_earnest_cold, verdict,
+                confidence, model_version, reasons_json, scored_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(item_id) DO UPDATE SET
                 effort_score = excluded.effort_score,
                 cold_start_score = excluded.cold_start_score,
+                p_earnest = excluded.p_earnest,
+                p_earnest_full = excluded.p_earnest_full,
+                p_earnest_cold = excluded.p_earnest_cold,
+                verdict = excluded.verdict,
                 confidence = excluded.confidence,
                 model_version = excluded.model_version,
                 reasons_json = excluded.reasons_json,
@@ -183,8 +216,12 @@ def score_all_items(
             """,
             (
                 item_id,
-                blended_score,
-                float(cold_preds[i]),
+                p_earnest * 100.0,
+                p_cold * 100.0,
+                p_earnest,
+                p_full,
+                p_cold,
+                verdict,
                 confidence,
                 version,
                 json.dumps(reasons),

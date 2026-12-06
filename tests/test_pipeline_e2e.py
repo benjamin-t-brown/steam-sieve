@@ -5,10 +5,9 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from steamsieve.db import (
-    add_pairwise_label,
     db_session,
     init_db,
-    set_anchor_label,
+    set_earnestness_label,
     upsert_curator,
     upsert_curator_recommendation,
     upsert_review_summary,
@@ -17,7 +16,7 @@ from steamsieve.db import (
 from steamsieve.features.extractor import extract_all_features
 from steamsieve.labeling.web import create_app
 from steamsieve.model.score import score_all_items
-from steamsieve.model.train import train_effort_models
+from steamsieve.model.train import train_earnestness_models
 
 
 def test_end_to_end_pipeline_separates_craft_from_slop(tmp_path: Path) -> None:
@@ -129,11 +128,10 @@ def test_end_to_end_pipeline_separates_craft_from_slop(tmp_path: Path) -> None:
 
         # Label 14 of the 20 games (leave 6 completely unlabeled as holdout test!)
         for i in range(1, 8):
-            add_pairwise_label(conn, f"steam:{1000 + i}", f"steam:{2000 + i}", "a")
-            set_anchor_label(conn, f"steam:{1000 + i}", "high")
-            set_anchor_label(conn, f"steam:{2000 + i}", "slop")
+            set_earnestness_label(conn, f"steam:{1000 + i}", "earnest")
+            set_earnestness_label(conn, f"steam:{2000 + i}", "reject", reject_reason="ai_clone")
 
-        report = train_effort_models(conn, model_path=model_file)
+        report = train_earnestness_models(conn, model_path=model_file)
         assert report["n_labeled"] == 14
 
         n_scored = score_all_items(conn, model_path=model_file)
@@ -141,13 +139,15 @@ def test_end_to_end_pipeline_separates_craft_from_slop(tmp_path: Path) -> None:
 
         # Verify unlabeled holdout games (1008..1010 vs 2008..2010) separate cleanly
         preds = {
-            r["item_id"]: r["effort_score"]
-            for r in conn.execute("SELECT item_id, effort_score FROM predictions").fetchall()
+            r["item_id"]: (r["p_earnest"], r["verdict"])
+            for r in conn.execute("SELECT item_id, p_earnest, verdict FROM predictions").fetchall()
         }
-        holdout_high = [preds[f"steam:{1000 + i}"] for i in (8, 9, 10)]
-        holdout_slop = [preds[f"steam:{2000 + i}"] for i in (8, 9, 10)]
-        assert min(holdout_high) > 65.0
-        assert max(holdout_slop) < 35.0
+        holdout_earnest = [preds[f"steam:{1000 + i}"] for i in (8, 9, 10)]
+        holdout_reject = [preds[f"steam:{2000 + i}"] for i in (8, 9, 10)]
+        assert min(p for p, _ in holdout_earnest) > 0.70
+        assert max(p for p, _ in holdout_reject) < 0.35
+        assert all(v == "PASS" for _, v in holdout_earnest)
+        assert all(v == "FILTER" for _, v in holdout_reject)
 
     # Verify FastAPI labeling & browser endpoints
     client = TestClient(create_app(db_file))

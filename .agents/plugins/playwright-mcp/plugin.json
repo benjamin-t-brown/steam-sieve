@@ -1,0 +1,4 @@
+{
+  "name": "playwright-mcp",
+  "description": "Playwright MCP server for live browser verification during SteamSieve blind AI reviews."
+}

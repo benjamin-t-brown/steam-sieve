@@ -1,0 +1,180 @@
+appid,label,reject_reason,notes
+# === Earnest: Classics & Acclaimed (Long / Sandbox) ===
+620,earnest,,Portal 2
+413150,earnest,,Stardew Valley
+427520,earnest,,Factorio
+367520,earnest,,Hollow Knight
+653530,earnest,,Return of the Obra Dinn
+736260,earnest,,Baba Is You
+# === Earnest: Free-to-Play & <=$5 Craft (breaks price=$0-$5 slop shortcut) ===
+230410,earnest,,Warframe (F2P deep craft)
+238960,earnest,,Path of Exile (F2P deep ARPG craft)
+440,earnest,,Team Fortress 2 (F2P classic)
+570,earnest,,Dota 2 (F2P deep craft)
+599390,earnest,,Battle for Wesnoth (free open-source strategy craft)
+404410,earnest,,Endless Sky (free open-source space RPG craft)
+223710,earnest,,Cry of Fear (free bespoke horror)
+698780,earnest,,Doki Doki Literature Club! (free short narrative craft)
+1289310,earnest,,Helltaker (free short hand-drawn indie)
+2324650,earnest,,The Murder of Sonic the Hedgehog (free short mystery)
+1794680,earnest,,Vampire Survivors ($4.99 indie craft)
+1942280,earnest,,Brotato ($4.99 indie craft)
+360740,earnest,,Downwell ($2.99 bespoke indie action)
+221640,earnest,,Super Hexagon ($2.99 bespoke arcade)
+70300,earnest,,VVVVVV ($4.99 bespoke indie platformer)
+# === Earnest: Short Games (1.5-8 hrs - breaks long-playtime bias) ===
+400,earnest,,Portal (short craft classic)
+304430,earnest,,INSIDE (short craft masterpiece)
+383870,earnest,,Firewatch (short narrative craft)
+1055540,earnest,,A Short Hike (short solo-dev indie)
+239030,earnest,,Papers Please (short solo-dev craft)
+638230,earnest,,Journey (short artistic craft)
+683320,earnest,,GRIS (short hand-drawn indie)
+322500,earnest,,SUPERHOT (short bespoke FPS)
+48000,earnest,,LIMBO (short indie platformer)
+501300,earnest,,What Remains of Edith Finch (short narrative)
+1262350,earnest,,SIGNALIS (two-person indie survival horror)
+837470,earnest,,Untitled Goose Game (short indie comedy)
+206440,earnest,,To the Moon (short RPG Maker story craft)
+221910,earnest,,The Stanley Parable (short meta narrative)
+1332010,earnest,,Stray (short atmospheric indie)
+2475490,earnest,,Mouthwashing (short critically acclaimed indie horror)
+1491670,earnest,,Venba (short narrative cooking indie)
+609490,earnest,,Minit (short bespoke 60-second loop indie)
+# === Earnest: Niche / Indie / AA RPGs (Mortismal & Craft Studios) ===
+333640,earnest,,Caves of Qud
+1424710,earnest,,Geneforge 1 - Mutagen
+1799840,earnest,,Queen's Domain (Mortismal)
+2581410,earnest,,Stygian: Outer Gods (Mortismal - low-budget sincere indie)
+951770,earnest,,Forsaken Realms: Vahrin's Call (Mortismal - rough sincere indie)
+1069160,earnest,,SKALD: Against the Black Priory (Mortismal)
+1084160,earnest,,Jagged Alliance 3 (Mortismal)
+1094520,earnest,,Sands of Salzaar (Mortismal)
+1096530,earnest,,Solasta: Crown of the Magister (Mortismal)
+1097350,earnest,,Weird West (Mortismal)
+1159090,earnest,,Zoria: Age of Shattering (Mortismal - small indie RPG)
+1184370,earnest,,Pathfinder: Wrath of the Righteous (Mortismal)
+1205520,earnest,,Pentiment (Mortismal)
+1229240,earnest,,Chained Echoes (Mortismal - solo dev)
+1244090,earnest,,Sea of Stars (Mortismal)
+12640,earnest,,Drakensang (Mortismal)
+1297900,earnest,,Gothic 1 Remake (Mortismal)
+2828710,earnest,,Valor Mortis (Mortismal)
+3115160,earnest,,Warhammer 40000: Boltgun 2 (Mortismal)
+2584270,earnest,,Mortal Shell II (Mortismal)
+2825860,earnest,,The Sinking City 2 (Mortismal)
+3483510,earnest,,The Adventures of Elliot (Mortismal)
+1043810,earnest,,Tactical Breach Wizards (Mortismal)
+1196090,earnest,,Scars Above (Mortismal)
+1171690,earnest,,Wayfinder (Mortismal)
+1230530,earnest,,Atlas Fallen (Mortismal)
+1150440,earnest,,Aliens: Dark Descent (Mortismal)
+# === Earnest: Odd, Surreal, Lo-Fi & Cryptic Indies (DoshDoshington) ===
+556710,earnest,,Marrow (DoshDoshington - obscure harsh solo-dev cosmic horror)
+396640,earnest,,TowerClimb (DoshDoshington - ultra-niche lo-fi climbing roguelike)
+1413010,earnest,,Cube Gothic (DoshDoshington - obscure surreal retro puzzle adventure)
+2170760,earnest,,Saturn Quest: R. U. N. E. 3000 (DoshDoshington - oddball niche RPG)
+2684630,earnest,,Endacopia (DoshDoshington - surreal hand-drawn indie adventure)
+3395930,earnest,,Mashina (DoshDoshington - claymation stop-motion digging indie)
+1417930,earnest,,Lorn's Lure (DoshDoshington - weird atmospheric lo-fi climbing game)
+3373660,earnest,,Look Outside (DoshDoshington - RPG Maker survival horror)
+1588550,earnest,,Cairn (DoshDoshington - survival climbing game)
+3527290,earnest,,PEAK (DoshDoshington - co-op climbing indie)
+234390,earnest,,Teleglitch: Die More Edition (DoshDoshington - lo-fi top-down roguelite)
+722730,earnest,,Cogmind (DoshDoshington - deep ASCII tactical roguelike)
+333300,earnest,,ADOM: Ancient Domains Of Mystery (DoshDoshington - classic deep roguelike)
+230700,earnest,,La-Mulana (DoshDoshington - cryptic archaeological metroidvania)
+1511780,earnest,,Last Call BBS (DoshDoshington - Zachtronics retro PC compilation)
+505230,earnest,,Pathologic 2 (DoshDoshington - surreal narrative survival)
+602960,earnest,,Barotrauma (DoshDoshington - 2D submarine chaos sim)
+274520,earnest,,Darkwood (DoshDoshington - top-down atmospheric survival horror)
+250520,earnest,,UnderRail (DoshDoshington - niche hardcore indie CRPG)
+312520,earnest,,Rain World (DoshDoshington - surreal ecosystem survival platformer)
+1082710,earnest,,Bug Fables: The Everlasting Sapling (DoshDoshington - indie RPG)
+# === Earnest: Modest Simulators, Minimalist Indies & Uneven AA ===
+1149620,earnest,,Gas Station Simulator - sincere mid-tier job sim
+704850,earnest,,Thief Simulator - modest formulaic sim
+1190000,earnest,,Car Mechanic Simulator 2021 - solid formulaic sim
+641320,earnest,,Cooking Simulator - mid-tier physics sim
+2670630,earnest,,Supermarket Simulator - sincere modest job sim
+1480560,earnest,,Lawn Mowing Simulator - modest focused sim
+682990,earnest,,Drug Dealer Simulator - rough but sincere indie sim
+621060,earnest,,PC Building Simulator - solid niche sim
+2567870,earnest,,Chained Together - sincere modest UE5 co-op climber
+265930,earnest,,Goat Simulator - janky comedy sandbox
+397950,earnest,,Clustertruck - tight modest-scope arcade game
+477160,earnest,,Human Fall Flat - modest physics puzzle platformer
+406150,earnest,,Refunct - short modest-scope 3D platformer
+304410,earnest,,Hexcells Infinite - clean minimalist logic puzzle
+266010,earnest,,LYNE - clean minimalist puzzle
+1369340,earnest,,Cats Organized Neatly - modest cozy puzzle
+1046030,earnest,,ISLANDERS - clean minimalist city builder
+1966900,earnest,,20 Minutes Till Dawn - modest horde shooter
+2066020,earnest,,Soulstone Survivors - formulaic survivors-like
+1943950,earnest,,Escape the Backrooms - modest indie co-op horror
+597820,earnest,,BIOMUTANT - uneven mid-tier AA action RPG
+243930,earnest,,Bound By Flame - rough mid-tier AA RPG
+338390,earnest,,The Technomancer - mid-tier AA RPG
+900040,earnest,,ELEX II - rough mid-tier AA RPG
+# === Borderline: Murky Gray-Zone (Rushed Licensed Cash-Ins / Ultra-Thin Novelty Sims) ===
+1999360,borderline,,Placid Plastic Duck Simulator - minimal idle novelty screensaver
+657200,borderline,,Hand Simulator - barebones physics gag game
+359050,borderline,,Shower With Your Dad Simulator 2015 - tiny novelty micro-game
+1053680,borderline,,Granny Simulator - barebones meme physics game
+1136160,borderline,,Internet Cafe Simulator - janky barebones budget sim
+1261040,borderline,,Streamer Life Simulator - janky barebones budget sim
+723390,borderline,,Hunt Down The Freeman - notoriously rough commercial Source release
+2097890,borderline,cash_grab,Skull Island: Rise of Kong - rushed budget licensed cash-in
+2192790,borderline,cash_grab,The Walking Dead: Destinies - rushed budget licensed cash-in
+1265780,borderline,cash_grab,The Lord of the Rings: Gollum - notoriously undercooked commercial release
+201510,borderline,cash_grab,FlatOut 3: Chaos & Destruction - notoriously broken budget sequel
+10220,borderline,cash_grab,Postal III - famously unfinished outsourced sequel
+390340,borderline,cash_grab,Umbrella Corps - barebones rushed spin-off shooter
+22310,borderline,cash_grab,Rogue Warrior - barebones short budget shooter
+# === Reject: Idle-Drop / Achievement-Farm Widgets & Joke/Test Entries ===
+617670,reject,idle_farm,Zup! S - tiny micro-puzzle built around Steam achievements
+3419430,reject,idle_farm,Bongo Cat - viral desktop clicker widget
+2923300,reject,idle_farm,Banana - viral minimal-effort drop clicker
+2784840,reject,idle_farm,Egg - Banana-style drop clicker clone
+2977660,reject,idle_farm,Cats - Banana-style drop clicker clone
+3015610,reject,idle_farm,Banana & Cucumber - drop clicker clone
+3077360,reject,idle_farm,Eggz - Collectible Eggs Clicker
+3056600,reject,idle_farm,Apple Clicker - idle clicker clone
+3066470,reject,idle_farm,Apple Clicker! - idle clicker clone
+3133580,reject,idle_farm,Cheese Co-op Clicker Simulator
+3229170,reject,idle_farm,Egg Squeeze - idle clicker clone
+1187510,reject,joke_or_test,Rock Simulator - minimal novelty idle gag
+1285930,reject,joke_or_test,TYPICAL RUSSIAN QUARANTINE - meme/joke entry
+1438940,reject,joke_or_test,Game Localization - barebones joke/test listing
+# === Reject: Shovelware Factories & Cash Grabs ===
+1313330,reject,cash_grab,HEDE Game Engine - shovelware factory
+1345150,reject,cash_grab,Mushroom Challenge - HEDE factory
+1390830,reject,cash_grab,Flower Challenge - HEDE factory
+1391990,reject,cash_grab,Berries Challenge - HEDE factory
+1470750,reject,cash_grab,MAGIC POT&TER BATTLEGROUNDS - HEDE factory
+1553970,reject,cash_grab,Gold Challenge - HEDE factory
+# === Reject: Confirmed Asset Flips ===
+1015470,reject,asset_flip,I Need Spirit: Off Road Edition
+1131270,reject,asset_flip,Zombie Golf
+1147200,reject,asset_flip,SnL - stolen GitHub source flip
+1257540,reject,asset_flip,Resistance TD
+1285870,reject,asset_flip,Little Bunny
+1310480,reject,asset_flip,Jumperbird
+1334000,reject,asset_flip,Wordle clone flip
+1355140,reject,asset_flip,Police Chase
+1370430,reject,asset_flip,Police Chase (duplicate flip)
+1413820,reject,asset_flip,Balloon Saga
+1419440,reject,asset_flip,Truck Truck
+1537940,reject,asset_flip,Bow & Crystal Tower Defense
+1537960,reject,asset_flip,Click and Relax
+1587610,reject,asset_flip,Little drift - unmodified free Unity template
+1604370,reject,asset_flip,Garden Magic
+1623320,reject,asset_flip,Little Big Guy
+1667800,reject,asset_flip,Dodge - barebones mobile template flip
+1671670,reject,asset_flip,Splash Road - basic endless runner template
+1673520,reject,asset_flip,Mini Kart Racing
+1720580,reject,asset_flip,Any Candy
+1741510,reject,asset_flip,Traffic Command: Reborn
+1741520,reject,asset_flip,Air Strike
+1744420,reject,asset_flip,Halloween Memory: Reborn
+1747940,reject,asset_flip,Neon Arena

@@ -150,10 +150,42 @@ CREATE TABLE IF NOT EXISTS anchor_labels (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS earnestness_labels (
+    item_id TEXT PRIMARY KEY REFERENCES items(item_id) ON DELETE CASCADE,
+    label TEXT NOT NULL CHECK (label IN ('earnest', 'borderline', 'reject')),
+    reject_reason TEXT,
+    needs_revisit INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'manual',
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_earnestness_label ON earnestness_labels(label);
+
+CREATE TABLE IF NOT EXISTS ai_reviews (
+    item_id TEXT NOT NULL REFERENCES items(item_id) ON DELETE CASCADE,
+    reviewer TEXT NOT NULL DEFAULT 'ai',
+    model_name TEXT,
+    reasoning_effort TEXT,
+    label TEXT NOT NULL CHECK (label IN ('earnest', 'borderline', 'reject')),
+    reject_reason TEXT,
+    confidence REAL,
+    rationale TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (item_id, reviewer)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_reviews_reviewer ON ai_reviews(reviewer);
+CREATE INDEX IF NOT EXISTS idx_ai_reviews_label ON ai_reviews(label);
+
 CREATE TABLE IF NOT EXISTS predictions (
     item_id TEXT PRIMARY KEY REFERENCES items(item_id) ON DELETE CASCADE,
     effort_score REAL NOT NULL,
     cold_start_score REAL,
+    p_earnest REAL,
+    p_earnest_full REAL,
+    p_earnest_cold REAL,
+    verdict TEXT,
     confidence REAL NOT NULL,
     model_version TEXT NOT NULL,
     reasons_json TEXT NOT NULL,
@@ -187,10 +219,73 @@ def db_session(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    """Apply idempotent schema migrations for existing SQLite databases."""
+    pred_cols = {
+        r["name"] for r in conn.execute("PRAGMA table_info(predictions)").fetchall()
+    }
+    additions = [
+        ("p_earnest", "REAL"),
+        ("p_earnest_full", "REAL"),
+        ("p_earnest_cold", "REAL"),
+        ("verdict", "TEXT"),
+    ]
+    for col, col_type in additions:
+        if col not in pred_cols:
+            conn.execute(f"ALTER TABLE predictions ADD COLUMN {col} {col_type}")
+
+    ai_cols = {
+        r["name"] for r in conn.execute("PRAGMA table_info(ai_reviews)").fetchall()
+    }
+    for col, col_type in (("model_name", "TEXT"), ("reasoning_effort", "TEXT")):
+        if ai_cols and col not in ai_cols:
+            conn.execute(f"ALTER TABLE ai_reviews ADD COLUMN {col} {col_type}")
+
+    # Lift legacy single-value CHECK constraint on earnestness_labels.reject_reason
+    # so multiple comma-separated reasons and new tags (e.g. low_effort_derivation) are allowed.
+    tbl_row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'earnestness_labels'"
+    ).fetchone()
+    if tbl_row and tbl_row["sql"] and "reject_reason IN (" in tbl_row["sql"]:
+        conn.execute(
+            """
+            CREATE TABLE earnestness_labels_new (
+                item_id TEXT PRIMARY KEY REFERENCES items(item_id) ON DELETE CASCADE,
+                label TEXT NOT NULL CHECK (label IN ('earnest', 'borderline', 'reject')),
+                reject_reason TEXT,
+                needs_revisit INTEGER NOT NULL DEFAULT 0,
+                source TEXT NOT NULL DEFAULT 'manual',
+                notes TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO earnestness_labels_new (item_id, label, reject_reason, source, notes, created_at)
+            SELECT item_id, label, reject_reason, source, notes, created_at FROM earnestness_labels
+            """
+        )
+        conn.execute("DROP TABLE earnestness_labels")
+        conn.execute("ALTER TABLE earnestness_labels_new RENAME TO earnestness_labels")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_earnestness_label ON earnestness_labels(label)"
+        )
+
+    el_cols = {
+        r["name"] for r in conn.execute("PRAGMA table_info(earnestness_labels)").fetchall()
+    }
+    if el_cols and "needs_revisit" not in el_cols:
+        conn.execute(
+            "ALTER TABLE earnestness_labels ADD COLUMN needs_revisit INTEGER NOT NULL DEFAULT 0"
+        )
+
+
 def init_db(db_path: Path | None = None) -> Path:
     target = ensure_data_dirs(db_path)
     with db_session(target) as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate_schema(conn)
     return target
 
 
@@ -507,6 +602,175 @@ def set_anchor_label(
     )
 
 
+EARNESTNESS_LABELS: tuple[str, ...] = ("earnest", "borderline", "reject")
+REJECT_REASONS: tuple[str, ...] = (
+    "asset_flip",
+    "cash_grab",
+    "ai_clone",
+    "unrefined_ai_overuse",
+    "low_effort_derivation",
+    "thin_prototype",
+    "joke_or_test",
+    "idle_farm",
+    "other",
+)
+VERDICTS: tuple[str, ...] = ("PASS", "REVIEW", "FILTER")
+
+LEGACY_TIER_TO_EARNESTNESS: dict[str, str] = {
+    "high": "earnest",
+    "medium": "earnest",
+    "low": "borderline",
+    "slop": "reject",
+}
+
+
+def parse_reject_reasons(
+    raw: str | list[str] | tuple[str, ...] | None,
+    *,
+    strict: bool = True,
+) -> list[str]:
+    """Parse one or more reject reasons (string, comma/pipe-delimited string, or list) into canonical order."""
+    if raw is None:
+        return []
+    tokens: list[str] = []
+    items = [raw] if isinstance(raw, str) else list(raw)
+    for item in items:
+        if item is None:
+            continue
+        for part in str(item).replace("|", ",").replace(";", ",").split(","):
+            tok = part.strip().lower()
+            if tok:
+                tokens.append(tok)
+
+    valid_set = set(REJECT_REASONS)
+    seen: set[str] = set()
+    for tok in tokens:
+        if tok not in valid_set:
+            if strict:
+                raise ValueError(
+                    f"Invalid reject_reason '{tok}'. Must be one of {REJECT_REASONS}."
+                )
+            continue
+        seen.add(tok)
+    return [r for r in REJECT_REASONS if r in seen]
+
+
+def format_reject_reasons(
+    raw: str | list[str] | tuple[str, ...] | None,
+    *,
+    strict: bool = True,
+) -> str | None:
+    """Normalize one or more reject reasons to a canonical comma-separated string (or None)."""
+    parsed = parse_reject_reasons(raw, strict=strict)
+    return ",".join(parsed) if parsed else None
+
+
+def set_earnestness_label(
+    conn: sqlite3.Connection,
+    item_id: str,
+    label: str,
+    reject_reason: str | list[str] | tuple[str, ...] | None = None,
+    needs_revisit: bool = False,
+    source: str = "manual",
+    notes: str | None = None,
+) -> None:
+    norm_label = label.strip().lower()
+    if norm_label not in EARNESTNESS_LABELS:
+        raise ValueError(f"Invalid earnestness label '{label}'. Must be one of {EARNESTNESS_LABELS}.")
+    norm_reason = format_reject_reasons(reject_reason, strict=True)
+    if norm_label == "earnest":
+        norm_reason = None
+    conn.execute(
+        """
+        INSERT INTO earnestness_labels (
+            item_id, label, reject_reason, needs_revisit, source, notes, created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(item_id) DO UPDATE SET
+            label = excluded.label,
+            reject_reason = excluded.reject_reason,
+            needs_revisit = excluded.needs_revisit,
+            source = excluded.source,
+            notes = excluded.notes,
+            created_at = excluded.created_at
+        """,
+        (item_id, norm_label, norm_reason, int(bool(needs_revisit)), source, notes, utc_now_iso()),
+    )
+
+
+def delete_earnestness_label(conn: sqlite3.Connection, item_id: str) -> bool:
+    cur = conn.execute("DELETE FROM earnestness_labels WHERE item_id = ?", (item_id,))
+    return cur.rowcount > 0
+
+
+def set_ai_review(
+    conn: sqlite3.Connection,
+    item_id: str,
+    label: str,
+    reject_reason: str | list[str] | tuple[str, ...] | None = None,
+    reviewer: str = "ai",
+    model_name: str | None = None,
+    reasoning_effort: str | None = None,
+    confidence: float | None = None,
+    rationale: str | None = None,
+) -> None:
+    norm_label = label.strip().lower()
+    if norm_label not in EARNESTNESS_LABELS:
+        raise ValueError(
+            f"Invalid earnestness label '{label}'. Must be one of {EARNESTNESS_LABELS}."
+        )
+    norm_reason = format_reject_reasons(reject_reason, strict=True)
+    if norm_label == "earnest":
+        norm_reason = None
+    norm_reviewer = (reviewer or "ai").strip() or "ai"
+    norm_model = (model_name or "").strip() or None
+    norm_effort = (reasoning_effort or "").strip().lower() or None
+    norm_conf: float | None = None
+    if confidence is not None:
+        norm_conf = float(min(max(float(confidence), 0.0), 1.0))
+    conn.execute(
+        """
+        INSERT INTO ai_reviews (
+            item_id, reviewer, model_name, reasoning_effort,
+            label, reject_reason, confidence, rationale, created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(item_id, reviewer) DO UPDATE SET
+            model_name = excluded.model_name,
+            reasoning_effort = excluded.reasoning_effort,
+            label = excluded.label,
+            reject_reason = excluded.reject_reason,
+            confidence = excluded.confidence,
+            rationale = excluded.rationale,
+            created_at = excluded.created_at
+        """,
+        (
+            item_id,
+            norm_reviewer,
+            norm_model,
+            norm_effort,
+            norm_label,
+            norm_reason,
+            norm_conf,
+            (rationale or "").strip() or None,
+            utc_now_iso(),
+        ),
+    )
+
+
+def delete_ai_review(
+    conn: sqlite3.Connection, item_id: str, reviewer: str | None = None
+) -> int:
+    if reviewer is None:
+        cur = conn.execute("DELETE FROM ai_reviews WHERE item_id = ?", (item_id,))
+    else:
+        cur = conn.execute(
+            "DELETE FROM ai_reviews WHERE item_id = ? AND reviewer = ?",
+            (item_id, reviewer),
+        )
+    return cur.rowcount
+
+
 def get_db_stats(conn: sqlite3.Connection) -> dict[str, int]:
     tables = [
         "items",
@@ -516,6 +780,8 @@ def get_db_stats(conn: sqlite3.Connection) -> dict[str, int]:
         "curator_recommendations",
         "embeddings",
         "item_features",
+        "earnestness_labels",
+        "ai_reviews",
         "pairwise_labels",
         "anchor_labels",
         "predictions",
