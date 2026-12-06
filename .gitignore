@@ -12,3 +12,4 @@ data/
 *.pkl
 *.joblib
 .env
+.playwright-mcp/

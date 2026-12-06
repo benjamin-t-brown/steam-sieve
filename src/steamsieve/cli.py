@@ -30,6 +30,7 @@ from steamsieve.db import (
 from steamsieve.features.extractor import extract_all_features
 from steamsieve.labeling.io import export_labels_to_file, import_labels_from_file
 from steamsieve.labeling.reviews import (
+    compare_ai_reviewers,
     compute_human_ai_diff,
     export_ai_reviews_to_file,
     export_blind_review_packet,
@@ -618,6 +619,77 @@ def review_diff_cmd(
                 (it["ai_rationale"] or "")[:70],
             )
         console.print(dtable)
+
+
+@app.command("review-compare")
+def review_compare_cmd(
+    reviewer_a: str = typer.Argument(..., help="First AI reviewer slug (e.g. 'claude-code')."),
+    reviewer_b: str = typer.Argument(..., help="Second AI reviewer slug (e.g. 'claude-opus-high')."),
+    limit: int = typer.Option(30, help="Max shifted games to print."),
+    db: Optional[Path] = typer.Option(None, help="Path to SQLite database."),
+) -> None:
+    """Compare two AI reviewers side-by-side (and against human labels) on their shared games."""
+    target = db or DB_PATH
+    if not target.exists():
+        console.print(f"[yellow]Database not found at {target}. Run `steamsieve init` first.[/yellow]")
+        raise typer.Exit(1)
+
+    with db_session(target) as conn:
+        rep = compare_ai_reviewers(conn, reviewer_a, reviewer_b)
+
+    da = rep["diff_a"]
+    db_rep = rep["diff_b"]
+    summary = Table(title="Human Alignment Comparison")
+    summary.add_column("Reviewer", style="cyan")
+    summary.add_column("Model / Effort")
+    summary.add_column("Overlap", justify="right")
+    summary.add_column("Agree %", justify="right", style="bold")
+    summary.add_column("Kappa", justify="right", style="bold")
+    summary.add_column("Major Flips", justify="right")
+    summary.add_column("You Stricter / AI Stricter", justify="right")
+    for name, d in ((reviewer_a, da), (reviewer_b, db_rep)):
+        meta = " / ".join(
+            p for p in (d.get("model_name"), d.get("reasoning_effort")) if p
+        )
+        summary.add_row(
+            name,
+            meta or "—",
+            str(d["overlap_count"]),
+            _fmt_pct(d["exact_agreement_rate"]),
+            _fmt_metric(d["cohen_kappa"]),
+            str(d["major_flip_count"]),
+            f"{d['human_stricter_count']} / {d['ai_stricter_count']}",
+        )
+    console.print(summary)
+
+    console.print(
+        f"[bold]{reviewer_a} vs. {reviewer_b}[/bold] — Shared={rep['shared_count']} | "
+        f"Agreement={_fmt_pct(rep['ab_agreement_rate'])} ({rep['ab_agreement_count']}/{rep['shared_count']}) | "
+        f"Kappa={_fmt_metric(rep['ab_cohen_kappa'])} | "
+        f"Moved closer to Human: {reviewer_b}={rep['b_closer_to_human']}, {reviewer_a}={rep['a_closer_to_human']}"
+    )
+
+    shifts = rep["shifts"][:limit]
+    if shifts:
+        stable = Table(title=f"Verdict Shifts: {reviewer_a} → {reviewer_b} ({len(shifts)} shown)")
+        stable.add_column("AppID", style="dim")
+        stable.add_column("Title")
+        stable.add_column("Human")
+        stable.add_column(reviewer_a)
+        stable.add_column(reviewer_b)
+        stable.add_column("Closer?")
+        stable.add_column(f"{reviewer_b} Rationale")
+        for s in shifts:
+            stable.add_row(
+                str(s["appid"]),
+                s["title"][:26],
+                s["human_label"] or "—",
+                s["a_label"],
+                s["b_label"],
+                s["closer_to_human"] or "—",
+                (s["b_rationale"] or "")[:65],
+            )
+        console.print(stable)
 
 
 @app.command("label-ui")

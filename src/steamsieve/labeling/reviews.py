@@ -631,3 +631,94 @@ def compute_human_ai_diff(
         "confusion_matrix": matrix,
         "items": items,
     }
+
+
+def compare_ai_reviewers(
+    conn: sqlite3.Connection,
+    reviewer_a: str,
+    reviewer_b: str,
+) -> dict[str, Any]:
+    """Compare two AI reviewers side-by-side (and against human labels) on their shared games."""
+    diff_a = compute_human_ai_diff(conn, reviewer=reviewer_a)
+    diff_b = compute_human_ai_diff(conn, reviewer=reviewer_b)
+
+    rows = conn.execute(
+        """
+        SELECT
+            i.item_id, g.appid, i.title,
+            e.label AS human_label, e.reject_reason AS human_reason,
+            a.label AS a_label, a.reject_reason AS a_reason, a.rationale AS a_rationale,
+            b.label AS b_label, b.reject_reason AS b_reason, b.rationale AS b_rationale
+        FROM ai_reviews a
+        JOIN ai_reviews b ON b.item_id = a.item_id AND b.reviewer = ?
+        JOIN items i ON i.item_id = a.item_id
+        JOIN steam_games g ON g.item_id = a.item_id
+        LEFT JOIN earnestness_labels e ON e.item_id = a.item_id
+        WHERE a.reviewer = ?
+        ORDER BY i.title ASC
+        """,
+        (reviewer_b, reviewer_a),
+    ).fetchall()
+
+    matrix: dict[str, dict[str, int]] = {
+        x: {y: 0 for y in EARNESTNESS_LABELS} for x in EARNESTNESS_LABELS
+    }
+    shifts: list[dict[str, Any]] = []
+    agree_ab = 0
+    b_closer_to_human = 0
+    a_closer_to_human = 0
+
+    for r in rows:
+        al = r["a_label"]
+        bl = r["b_label"]
+        hl = r["human_label"]
+        matrix[al][bl] += 1
+        if al == bl:
+            agree_ab += 1
+            continue
+
+        closer: str | None = None
+        if hl is not None:
+            da = abs(_LABEL_RANK[al] - _LABEL_RANK[hl])
+            db = abs(_LABEL_RANK[bl] - _LABEL_RANK[hl])
+            if db < da:
+                b_closer_to_human += 1
+                closer = reviewer_b
+            elif da < db:
+                a_closer_to_human += 1
+                closer = reviewer_a
+
+        shifts.append(
+            {
+                "item_id": r["item_id"],
+                "appid": int(r["appid"]),
+                "title": r["title"] or r["item_id"],
+                "human_label": hl,
+                "human_reasons": parse_reject_reasons(r["human_reason"], strict=False),
+                "a_label": al,
+                "a_reasons": parse_reject_reasons(r["a_reason"], strict=False),
+                "a_rationale": r["a_rationale"],
+                "b_label": bl,
+                "b_reasons": parse_reject_reasons(r["b_reason"], strict=False),
+                "b_rationale": r["b_rationale"],
+                "closer_to_human": closer,
+                "severity": abs(_LABEL_RANK[al] - _LABEL_RANK[bl]),
+            }
+        )
+
+    shifts.sort(key=lambda x: (-x["severity"], x["title"].lower()))
+    shared = len(rows)
+    return {
+        "reviewer_a": reviewer_a,
+        "reviewer_b": reviewer_b,
+        "diff_a": diff_a,
+        "diff_b": diff_b,
+        "shared_count": shared,
+        "ab_agreement_count": agree_ab,
+        "ab_agreement_rate": float(agree_ab / shared) if shared > 0 else None,
+        "ab_cohen_kappa": _cohen_kappa(matrix),
+        "ab_matrix": matrix,
+        "b_closer_to_human": b_closer_to_human,
+        "a_closer_to_human": a_closer_to_human,
+        "shifts": shifts,
+    }

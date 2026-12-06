@@ -23,11 +23,21 @@ To keep the bias audit scientifically valid, you **MUST NOT** inspect any human 
 
 ## 2. Earnestness Rubric (Sieve, Not a Quality Ranker)
 
-Judge **earnestness / legitimacy as a real game**, NOT budget, polish, genre taste, or whether you personally think it is "good":
+Judge **earnestness / legitimacy as a real game**, NOT budget, AAA polish, or personal genre taste — **while holding a real bar against shovelware, copycat waves, hollow prototypes, and unrefined AI slop**:
 
-- **`earnest`**: Any real, sincere attempt to build and sell a game for value — regardless of budget, team size, simplicity, weirdness, short length, or rough edges. Weird, lo-fi, ASCII, RPG Maker, minimalist puzzle, or janky sincere indies are **`earnest`**.
-- **`borderline`**: Murky gray-zone cases — rushed licensed/commercial cash-ins, ultra-thin novelty toys/screensavers, or ambiguous AI-heavy projects where sincere effort is unclear.
-- **`reject`**: Asset flips / unmodified templates, shovelware cash grabs, zero-care AI clones, low-effort derivative knockoffs, joke/meme/test entries, and viral idle-drop / achievement-farm widgets.
+- **`earnest`**: A real, sincere attempt to build and sell a distinctive game for value — regardless of budget, team size, simplicity, weirdness, or rough edges. Oddball, lo-fi, ASCII, minimalist puzzle, or rough sincere indies with **genuine personal vision or bespoke mechanics** (e.g. *Marrow*, *TowerClimb*, *Hexcells*, *Vampire Survivors*, *Papers, Please*) are **`earnest`**.
+- **`borderline`**: Genuinely murky gray-zone cases — rushed commercial/licensed tie-ins, ultra-thin novelty toys, or ambiguous AI-assisted / derivative projects where sincere craft vs. quick cash-in is hard to call.
+- **`reject`**: Asset flips / unmodified templates, shovelware cash grabs, AI-generated clones, raw/unrefined AI-overuse listings, low-effort trend-chasing knockoffs, hollow concept prototypes with no real game underneath, joke/meme/test entries, and viral idle-drop / achievement-farm widgets.
+
+### Calibration Rules (Avoid Over-Leniency)
+
+Do **not** "rubric-lawyer" a defense for every game that shows non-zero effort:
+
+1. **Don't trust store bullet lists at face value.** Claims like *"80 jobs!"*, *"9,440 items!"*, *"20+ minigames!"*, or *"14 languages!"* are often inflated or auto-translated. Judge what the actual screenshots, trailer, and reviews show.
+2. **A polite AI disclosure does not automatically make a game `earnest`.** If core visual assets, capsule art, or copy feel raw, uncurated, and overwhelmingly AI-generated (`unrefined_ai_overuse`) or clone a hit with AI art (`ai_clone`), label **`reject`** (or **`borderline`** only if AI use is clearly minor/contained).
+3. **Call out trend-chasing copycat waves.** Generic knockoffs riding a viral format (e.g. *Supermarket Sim* / *TCG Card Shop* / *"sort N thousand items"* / *Cookie Clicker* / *Granny* / *Lethal Company* clones) without distinctive craft belong in **`reject`** (`low_effort_derivation`), even if the dev added extra maps, achievements, or a demo.
+4. **Watch for hollow concept shells.** Games with a cool premise or directed AI art but almost no real gameplay loop underneath belong in **`reject`** or **`borderline`** (`thin_prototype`).
+5. **Base-rate sanity check.** On unfiltered recent Steam releases, a substantial share (~30–50%) are legitimately `reject` or `borderline`. If you find yourself labeling >85% of recent releases `earnest`, recalibrate — you are being too lenient.
 
 ### Multi-Select Reason Tags (for `reject`, or optionally `borderline`)
 
