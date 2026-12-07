@@ -49,9 +49,9 @@ LLM_BOILERPLATE_PHRASES = (
 
 # Features available even on launch day (before reviews/curators accumulate).
 # NOTE: Famous-catalog proxy shortcuts (`age_days`, `dlc_count`, `has_trading_cards`,
-# `has_website`, `has_support_url`, `has_cloud_saves`, raw `screenshot_count`) are still
-# stored in `item_features.features_json` for inspection, but excluded from model features
-# because they caused severe distribution-shift overfitting on new indie releases.
+# `has_website`, `has_support_url`, `has_cloud_saves`, raw `screenshot_count`, `tag_count`)
+# are still stored in `item_features.features_json` for inspection, but excluded from model
+# features because they caused distribution-shift false hides on new indie releases.
 COLD_START_FEATURES = [
     "price_usd",
     "is_free",
@@ -71,7 +71,6 @@ COLD_START_FEATURES = [
     "demo_count",
     "achievement_count",
     "movie_count",
-    "tag_count",
     "category_count",
     "has_controller_support",
     "ai_disclosed",

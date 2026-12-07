@@ -1376,7 +1376,27 @@ async function loadNextItem(explicitItemId = null) {
   refreshStats();
 }
 
+function syncQueueUrlParams() {
+  const mode = document.getElementById('queue-mode').value;
+  const qDate = (document.getElementById('queue-date')?.value || '').trim();
+  const params = new URLSearchParams(window.location.search);
+  if (mode && mode !== 'active') {
+    params.set('mode', mode);
+  } else {
+    params.delete('mode');
+  }
+  if (qDate) {
+    params.set('date', qDate);
+  } else {
+    params.delete('date');
+  }
+  const qs = params.toString();
+  const nextUrl = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash;
+  window.history.replaceState(null, '', nextUrl);
+}
+
 function onModeChange() {
+  syncQueueUrlParams();
   skippedIds.clear();
   loadNextItem();
 }

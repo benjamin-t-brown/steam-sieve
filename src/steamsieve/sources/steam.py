@@ -383,7 +383,7 @@ class SteamSource(ContentSource):
         self,
         target_date: str,
         limit: int | None = None,
-        max_offset: int = 20000,
+        max_offset: int = 100000,
     ) -> list[int]:
         """Binary-search Steam's Released_DESC feed to find games released on `YYYY-MM-DD`."""
         dt = datetime.strptime(target_date.strip(), "%Y-%m-%d").replace(tzinfo=timezone.utc)
